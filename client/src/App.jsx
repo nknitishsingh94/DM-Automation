@@ -38,7 +38,11 @@ const NeverMissComment = lazyRetry(() => import('./pages/features/NeverMissComme
 const Dashboard = lazyRetry(() => import('./pages/Dashboard'));
 const Inbox = lazyRetry(() => import('./pages/Inbox'));
 const Connections = lazyRetry(() => import('./pages/Connections'));
-const Campaigns = lazyRetry(() => import('./pages/Campaigns'));
+
+const CampaignsRedirect = () => {
+  const location = useLocation();
+  return <Navigate to={`/dashboard${location.search}`} replace />;
+};
 
 const SettingsPage = lazyRetry(() => import('./pages/Settings'));
 const Profile = lazyRetry(() => import('./pages/Profile'));
@@ -115,7 +119,7 @@ function ProtectedRoute({ children }) {
   if (!user && !token) return <Navigate to="/login" />;
 
   const isConnected = localStorage.getItem('insta_agent_connected') === 'true';
-  const isBypassPage = ['/upgrade', '/settings', '/campaigns', '/dashboard'].includes(location.pathname);
+  const isBypassPage = ['/upgrade', '/settings', '/dashboard'].includes(location.pathname);
 
   if (!isConnected && !isBypassPage) {
   }
@@ -741,7 +745,6 @@ function TopBar({ onMenuClick }) {
   const getTitle = () => {
     switch (location.pathname) {
       case '/dashboard': return 'OneView';
-      case '/campaigns': return 'Automations';
       case '/campaign-builder/new': return 'Campaign Builder';
       case '/audiences': return 'Contacts';
       case '/connections': return 'Connections';
@@ -874,7 +877,7 @@ function MainLayout() {
               <Route path="/super-admin" element={<Navigate to="/super-admin/dashboard" replace />} />
               <Route path="/super-admin/:tab" element={<ProtectedRoute><SuperAdminLayout /></ProtectedRoute>} />
               <Route path="/universal-triggers" element={<ProtectedRoute><UniversalTriggers /></ProtectedRoute>} />
-              <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
+              <Route path="/campaigns" element={<CampaignsRedirect />} />
               <Route path="/select-channel" element={<ProtectedRoute><ChannelSelector /></ProtectedRoute>} />
               <Route path="/templates" element={<ProtectedRoute><TemplateSelector /></ProtectedRoute>} />
 

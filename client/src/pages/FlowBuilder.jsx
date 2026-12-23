@@ -627,9 +627,9 @@ export default function FlowBuilder() {
             onClick={() => {
               const params = new URLSearchParams(location.search);
               if (id === 'new' && params.get('template')) {
-                navigate('/campaigns?openTemplates=true');
+                navigate('/dashboard?openTemplates=true');
               } else {
-                navigate('/campaigns');
+                navigate('/dashboard');
               }
             }} 
             style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}

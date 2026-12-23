@@ -108,33 +108,6 @@ export default function TemplateSelector() {
           <p style={{ color: 'var(--text-muted)', margin: '4px 0 0 0', fontSize: '0.9rem' }}>Choose a pre-built automation to get started quickly.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <button
-            onClick={() => navigate('/campaigns')}
-            style={{
-              background: 'var(--bg-card)',
-              border: '1px solid #7c3aed',
-              color: 'var(--accent-color)',
-              padding: '10px 20px',
-              borderRadius: '10px',
-              fontWeight: '700',
-              fontSize: '0.9rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              transition: 'all 0.2s'
-            }}
-            onMouseOver={e => {
-              e.currentTarget.style.backgroundColor = 'var(--accent-color)';
-              e.currentTarget.style.color = 'var(--bg-card)';
-            }}
-            onMouseOut={e => {
-              e.currentTarget.style.backgroundColor = 'var(--bg-card)';
-              e.currentTarget.style.color = 'var(--accent-color)';
-            }}
-          >
-            <Zap size={16} /> Active Automations
-          </button>
           <button 
             onClick={() => navigate('/select-channel')}
             style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', padding: '8px', borderRadius: '8px', cursor: 'pointer' }}

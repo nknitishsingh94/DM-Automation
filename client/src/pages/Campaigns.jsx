@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { Zap, Plus, Trash2, Power, MessageCircle, MessageSquare, Instagram, Facebook, AlertCircle, CheckCircle, Video, Link as LinkIcon, History, X, Crown, Edit2, Globe, Share2, Sparkles, Brain, Bot, ShieldAlert } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
 import LoadingSpinner from '../components/LoadingSpinner';
-import ModerationShieldModal from '../components/ModerationShieldModal';
 
 export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const navigate = useNavigate();
@@ -55,7 +53,6 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const [uploading, setUploading] = useState(false);
   const [isMobile] = useState(window.innerWidth < 768);
   const [generatingAI, setGeneratingAI] = useState(false);
-  const [showModerationModal, setShowModerationModal] = useState(false);
 
   const handleGenerateAI = async (isEdit = false) => {
     const token = localStorage.getItem('insta_agent_token');
@@ -409,70 +406,6 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
       padding: '0 0 60px 0',
       boxSizing: 'border-box'
     }}>
-      {/* Top navbar action portal button */}
-      {document.getElementById('topbar-actions-portal') && createPortal(
-        <button
-          onClick={() => navigate(location.pathname + '?openTemplates=true')}
-          style={{
-            background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)',
-            color: 'white',
-            border: 'none',
-            padding: '8px 16px',
-            borderRadius: '10px',
-            fontWeight: '700',
-            fontSize: '0.85rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            boxShadow: '0 4px 12px rgba(124, 58, 237, 0.25)',
-            transition: 'all 0.2s',
-            whiteSpace: 'nowrap'
-          }}
-          onMouseOver={e => e.currentTarget.style.opacity = '0.9'}
-          onMouseOut={e => e.currentTarget.style.opacity = '1'}
-        >
-          <Plus size={16} /> New Automation
-        </button>,
-        document.getElementById('topbar-actions-portal')
-      )}
-
-      {/* In-page Subtitle Banner */}
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'space-between', 
-        alignItems: 'center', 
-        marginBottom: '24px',
-        flexWrap: 'wrap',
-        gap: '16px'
-      }}>
-        <div>
-          <h2 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>Active Automations</h2>
-          <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '0.9rem', fontWeight: '500' }}>
-            Manage and monitor your live reply automation campaigns across all channels.
-          </p>
-        </div>
-        <button
-          onClick={() => setShowModerationModal(true)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 16px',
-            borderRadius: '12px',
-            border: '1px solid #fecdd3',
-            background: '#fff1f2',
-            color: '#e11d48',
-            fontWeight: '700',
-            fontSize: '0.85rem',
-            cursor: 'pointer',
-            boxShadow: '0 2px 6px rgba(225, 29, 72, 0.08)'
-          }}
-        >
-          <ShieldAlert size={16} /> AI Comment Shield Logs
-        </button>
-      </div>
-
       {message.text && (
         <div style={{ padding: '12px', background: message.type === 'success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: message.type === 'success' ? '#34d399' : '#f87171', borderRadius: '8px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           {message.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
@@ -1054,10 +987,6 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
           </div>
         </div>
       )}
-
-
-
-      <ModerationShieldModal isOpen={showModerationModal} onClose={() => setShowModerationModal(false)} />
     </div>
   );
 }

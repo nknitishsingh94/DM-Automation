@@ -21,9 +21,9 @@ export default function UniversalTriggersFeature() {
     e.preventDefault();
     const token = localStorage.getItem('insta_agent_token');
     if (user || token) {
-      navigate('/campaigns');
+      navigate('/universal-triggers');
     } else {
-      navigate('/signup?redirect=/campaigns');
+      navigate('/signup?redirect=/universal-triggers');
     }
   };
 

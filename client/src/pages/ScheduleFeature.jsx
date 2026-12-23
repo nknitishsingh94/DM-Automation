@@ -17,7 +17,7 @@ export default function ScheduleFeature() {
     if (user || token) {
       navigate('/scheduling');
     } else {
-      navigate('/signup?redirect=/campaigns');
+      navigate('/signup?redirect=/scheduling');
     }
   };
 

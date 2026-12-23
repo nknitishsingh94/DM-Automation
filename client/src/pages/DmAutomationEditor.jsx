@@ -285,7 +285,7 @@ export default function DmAutomationEditor() {
         if (selectedPlatform === 'whatsapp') {
           navigate('/platform/whatsapp');
         } else {
-          navigate(`/campaigns?platform=${selectedPlatform}`);
+          navigate('/dashboard');
         }
       } else {
         const data = await res.json();
@@ -322,12 +322,12 @@ export default function DmAutomationEditor() {
             <button 
               onClick={() => {
                 if (!isEditMode && template) {
-                  navigate(`/campaigns?openTemplates=true`);
+                  navigate('/dashboard?openTemplates=true');
                 } else {
                   if (selectedPlatform === 'whatsapp') {
                     navigate('/platform/whatsapp');
                   } else {
-                    navigate(`/campaigns?platform=${selectedPlatform}`);
+                    navigate('/dashboard');
                   }
                 }
               }} 

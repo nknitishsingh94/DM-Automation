@@ -666,7 +666,7 @@ export default function AutomationEditor() {
 
       if (res.ok) {
         notify(`✅ Automation ${isEditMode ? 'updated' : 'created'} successfully!`, 'success');
-        navigate(`/campaigns?platform=${selectedPlatform}`);
+        navigate('/dashboard');
       } else {
         const data = await res.json();
         notify(data.error || `Failed to ${isEditMode ? 'update' : 'create'} automation`, 'error');
@@ -699,9 +699,9 @@ export default function AutomationEditor() {
             <button 
               onClick={() => {
                 if (!isEditMode && template) {
-                  navigate(-1);
+                  navigate('/dashboard?openTemplates=true');
                 } else {
-                  navigate(`/campaigns?platform=${selectedPlatform}`);
+                  navigate('/dashboard');
                 }
               }} 
               style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}

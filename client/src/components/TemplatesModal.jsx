@@ -104,18 +104,6 @@ export default function TemplatesModal({ isOpen, onClose }) {
 
           <div className="tm-header-right">
             <button
-              className="tm-campaigns-btn"
-              onClick={() => {
-                onClose();
-                navigate('/campaigns');
-              }}
-              title="View your existing automations"
-            >
-              <Zap size={14} />
-              <span>Active Flows</span>
-            </button>
-
-            <button
               className="tm-close-btn"
               onClick={onClose}
               aria-label="Close modal"

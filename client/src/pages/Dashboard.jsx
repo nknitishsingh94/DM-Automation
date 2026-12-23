@@ -435,7 +435,7 @@ export default function Dashboard() {
                 </div>
                 <span style={{ fontSize: '14px', fontWeight: '600', color: setupStatus.flowDone ? 'white' : 'var(--text-muted)' }}>Create First Automation</span>
               </div>
-              {setupStatus.flowDone ? <span style={{ fontSize: '12px', color: '#10b981', fontWeight: '700' }}>DONE</span> : <Link to="/campaigns?openTemplates=true" style={{ fontSize: '12px', color: '#3b82f6', fontWeight: '700', textDecoration: 'none' }}>BUILD</Link>}
+              {setupStatus.flowDone ? <span style={{ fontSize: '12px', color: '#10b981', fontWeight: '700' }}>DONE</span> : <Link to="/dashboard?openTemplates=true" style={{ fontSize: '12px', color: '#3b82f6', fontWeight: '700', textDecoration: 'none' }}>BUILD</Link>}
             </div>
           </div>
         </div>
@@ -467,7 +467,7 @@ export default function Dashboard() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {/* Messages Level */}
-            <Link to="/campaigns" style={{ textDecoration: 'none' }}>
+            <Link to="/inbox" style={{ textDecoration: 'none' }}>
               <div className="interactive-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(79, 70, 229, 0.08)', padding: '16px 20px', borderRadius: '14px', border: '1px solid rgba(79, 70, 229, 0.1)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#4f46e5' }}></div>
@@ -478,7 +478,7 @@ export default function Dashboard() {
             </Link>
             
             {/* Seen Level */}
-            <Link to="/campaigns" style={{ textDecoration: 'none' }}>
+            <Link to="/inbox" style={{ textDecoration: 'none' }}>
               <div className="interactive-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(14, 165, 233, 0.08)', padding: '16px 20px', borderRadius: '14px', border: '1px solid rgba(14, 165, 233, 0.1)', marginLeft: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#0ea5e9' }}></div>
@@ -489,7 +489,7 @@ export default function Dashboard() {
             </Link>
 
             {/* action Level */}
-            <Link to="/campaigns" style={{ textDecoration: 'none' }}>
+            <Link to="/inbox" style={{ textDecoration: 'none' }}>
               <div className="interactive-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(16, 185, 129, 0.08)', padding: '16px 20px', borderRadius: '14px', border: '1px solid rgba(16, 185, 129, 0.1)', marginLeft: '48px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></div>
@@ -538,7 +538,7 @@ export default function Dashboard() {
             </Link>
             
             {/* KPI Block 2 */}
-            <Link to="/campaigns" style={{ textDecoration: 'none' }}>
+            <Link to="/dashboard?openTemplates=true" style={{ textDecoration: 'none' }}>
               <div className="interactive-card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 6px rgba(0,0,0,0.02)', height: '100%' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }}>
                   <MessageCircle size={16} color="#94a3b8" /> Automations Fired
