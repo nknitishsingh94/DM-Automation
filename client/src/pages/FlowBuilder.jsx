@@ -95,6 +95,22 @@ const MessageNode = ({ data }) => (
         </div>
       )}
 
+      {(data.enableCoupon || data.couponCode) && (
+        <div style={{ margin: '0 12px 12px', padding: '10px', border: '1px solid #fde68a', borderRadius: '8px', background: '#fffbeb', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <span style={{ fontSize: '11px', color: '#92400e', fontWeight: '800' }}>🎟️ VIP Promo: {data.couponCode || 'VIP20'}</span>
+            <span style={{ fontSize: '10px', fontWeight: '700', background: '#fef3c7', color: '#b45309', padding: '2px 6px', borderRadius: '999px' }}>
+              {data.uniquePerUser !== false ? 'Unique / Viewer' : 'Fixed Code'}
+            </span>
+          </div>
+          {data.crmTag && (
+            <span style={{ fontSize: '10px', fontWeight: '600', background: '#ede9fe', color: '#6d28d9', padding: '2px 8px', borderRadius: '999px', alignSelf: 'flex-start' }}>
+              Tag: {data.crmTag}
+            </span>
+          )}
+        </div>
+      )}
+
       {data.customHandles && data.customHandles.length > 0 ? (
         <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: '10px', alignItems: 'flex-end', position: 'relative' }}>
           {data.customHandles.map((handle, idx) => (
@@ -126,9 +142,16 @@ const TriggerNode = ({ data }) => (
       padding: '0', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-subtle)', width: '280px',
       boxShadow: '0 4px 12px rgba(0,0,0,0.05)', overflow: 'visible'
     }}>
-      <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--sidebar-bg)', borderTopLeftRadius: '12px', borderTopRightRadius: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <Zap size={14} color="#64748b" />
-        <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-main)' }}>{data.title || 'When...'}</span>
+      <div style={{ padding: '12px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', background: 'var(--sidebar-bg)', borderTopLeftRadius: '12px', borderTopRightRadius: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Zap size={14} color="#64748b" />
+          <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-main)' }}>{data.title || 'When...'}</span>
+        </div>
+        {data.triggerSource === 'story' && (
+          <span style={{ fontSize: '10px', fontWeight: '800', background: '#fdf2f8', color: '#db2777', border: '1px solid #fbcfe8', padding: '2px 8px', borderRadius: '999px' }}>
+            Story VIP
+          </span>
+        )}
       </div>
       
       <div style={{ padding: '12px' }}>
@@ -147,7 +170,9 @@ const TriggerNode = ({ data }) => (
             ))}
             {data.keyword && (
               <div style={{ fontSize: '11px', fontWeight: '700', color: '#4f46e5', background: '#eef2ff', padding: '6px 10px', borderRadius: '6px' }}>
-                Keywords: {data.keyword}
+                {data.keyword === '*'
+                  ? (data.triggerSource === 'story' ? 'Match: Any Story Reply / Mention' : 'Match: Any Message / Comment')
+                  : `Keywords: ${data.keyword}`}
               </div>
             )}
           </div>
@@ -683,11 +708,24 @@ export default function FlowBuilder() {
                     />
                   </div>
                   <div className="input-group">
+                    <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Trigger Channel Scope</label>
+                    <select
+                      value={selectedNode.data.triggerSource || ''}
+                      onChange={(e) => updateNodeData('triggerSource', e.target.value)}
+                      style={{ width: '100%', padding: '9px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px', fontWeight: '600', outline: 'none' }}
+                    >
+                      <option value="">All Messages &amp; Comments</option>
+                      <option value="story">Stories Only (Replies &amp; Mentions)</option>
+                      <option value="dm">DMs Only</option>
+                      <option value="comment">Comments Only</option>
+                    </select>
+                  </div>
+                  <div className="input-group">
                     <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Target Keyword (for matching)</label>
                     <StableInput 
                       value={selectedNode.data.keyword || ''}
                       onChange={(val) => updateNodeData('keyword', val)}
-                      placeholder="e.g. START"
+                      placeholder="e.g. START or * for any"
                     />
                   </div>
                   <div className="input-group">
@@ -872,6 +910,65 @@ export default function FlowBuilder() {
                             value={selectedNode.data.crmWebhookUrl || ''}
                             onChange={(val) => updateNodeData('crmWebhookUrl', val)}
                             placeholder="https://hooks.zapier.com/... or Make/CRM webhook"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  <div style={{ marginTop: '14px', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--sidebar-bg)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-main)' }}>VIP Secret Promo Code</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Send {'{{coupon_code}}'} privately &amp; tag VIPs in CRM</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(selectedNode.data.enableCoupon || selectedNode.data.couponCode)}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          const patch = {
+                            ...selectedNode.data,
+                            enableCoupon: enabled,
+                            couponCode: enabled ? (selectedNode.data.couponCode || 'VIP20') : '',
+                            uniquePerUser: enabled ? (selectedNode.data.uniquePerUser !== false) : false,
+                            crmTag: enabled ? (selectedNode.data.crmTag || 'VIP Coupon') : selectedNode.data.crmTag
+                          };
+                          setNodes(nds => nds.map(n => n.id === selectedNode.id ? { ...n, data: patch } : n));
+                          setSelectedNode(prev => ({ ...prev, data: patch }));
+                        }}
+                        style={{ width: '16px', height: '16px', accentColor: '#f59e0b', cursor: 'pointer' }}
+                      />
+                    </div>
+
+                    {(selectedNode.data.enableCoupon || selectedNode.data.couponCode) && (
+                      <>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>Promo Code Base</label>
+                          <StableInput
+                            value={selectedNode.data.couponCode || 'VIP20'}
+                            onChange={(val) => updateNodeData('couponCode', val.toUpperCase())}
+                            placeholder="e.g. VIP20"
+                          />
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                          <div>
+                            <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-main)' }}>Unique private code per viewer</div>
+                            <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Generates e.g. VIP20-A4F9 &amp; saves to CRM</div>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={selectedNode.data.uniquePerUser !== false}
+                            onChange={(e) => updateNodeData('uniquePerUser', e.target.checked)}
+                            style={{ width: '15px', height: '15px', accentColor: '#7c3aed', cursor: 'pointer' }}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>VIP CRM Tag</label>
+                          <StableInput
+                            value={selectedNode.data.crmTag || 'VIP Coupon'}
+                            onChange={(val) => updateNodeData('crmTag', val)}
+                            placeholder="e.g. VIP Coupon"
                           />
                         </div>
                       </>

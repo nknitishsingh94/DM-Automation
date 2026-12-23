@@ -31,7 +31,7 @@ export default function TemplateSelector() {
     { id: 'send_affiliate_links', category: 'Sales & Offers', title: 'Send Affiliate Links', desc: 'Show product cards and send affiliate links on request', icon: 'Link' },
 
     { id: 'send_offers_live', category: 'Sales & Offers', title: 'Send Offers During Live', desc: 'Detect purchase intent on live comments and send checkout', icon: 'Tag' },
-    { id: 'give_coupons_stories', category: 'Sales & Offers', title: 'Give Coupons in Stories', desc: 'Generate and send coupons for story interactions', icon: 'Ticket' },
+    { id: 'give_coupons_stories', category: 'Sales & Offers', title: 'Give secret coupons in stories', desc: 'Treat story viewers like VIPs with automated private promo codes', icon: 'Ticket' },
     { id: 'dm_course', category: 'Sales & Offers', title: 'DM Your Course', desc: 'Send course details and pricing when users DM COURSE', icon: 'BookOpen' },
     { id: 'launch_new_product', category: 'Sales & Offers', title: 'Launch a New Product', desc: 'Send announcements and purchase links for a launch', icon: 'Rocket' },
 
@@ -55,7 +55,7 @@ export default function TemplateSelector() {
     { id: 'comments', category: 'Advanced', title: 'Auto-DM Links from Comments', desc: 'Classic trigger to send links and track clicks from comments', icon: 'Link' },
     { id: 'auto_send_links_dm', category: 'Advanced', title: 'Auto-Send Links in DM', desc: 'Keyword trigger to send website links in DM', icon: 'Send' },
     { id: 'custom_flow', category: 'Advanced', title: 'Create a Custom Flow', desc: 'Start from scratch with triggers, conditions, and actions', icon: 'PlusCircle' }
-  ].map((t, index) => ({ ...t, comingSoon: index >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' && t.id !== 'hide_negative_comments' && t.id !== 'follow_first_freebie' }));
+  ].map((t, index) => ({ ...t, comingSoon: index >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' && t.id !== 'hide_negative_comments' && t.id !== 'follow_first_freebie' && t.id !== 'give_coupons_stories' }));
 
   const getIcon = (iconName) => {
     switch (iconName) {

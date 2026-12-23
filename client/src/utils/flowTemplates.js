@@ -204,10 +204,37 @@ export const getTemplateData = (templateId) => {
       };
     case 'give_coupons_stories':
       return {
-        name: 'Give Coupons in Stories',
+        name: 'Give secret coupons in stories',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User reacts to Story" } },
-          { id: '2', type: 'message', position: { x: 350, y: 150 }, data: { title: "Send Coupon", text: "Thanks for watching! Here is your secret VIP coupon code: VIP20 💸", buttons: [{id: 'b1', text: 'Shop Now', type: 'url'}] } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 40, y: 150 },
+            data: {
+              title: "When...",
+              text: "User replies or mentions you in a Story",
+              keyword: "*",
+              triggerSource: "story",
+              triggers: [
+                { title: "User replies or reacts to your Story", subtext: "Any story reply, emoji reaction, or VIP keyword" },
+                { title: "User mentions you in their Story", subtext: "Instant private VIP promo code via DM" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'message',
+            position: { x: 420, y: 150 },
+            data: {
+              title: "Send VIP Secret Coupon",
+              text: "Hey {{name}}! 👑 You're on our VIP list!\n\nThanks for interacting with our Story — here is your private promo code: {{coupon_code}} (20% OFF) 🎟️\n\nKeep it secret and redeem it before midnight! 👇",
+              enableCoupon: true,
+              couponCode: "VIP20",
+              uniquePerUser: true,
+              crmTag: "VIP Coupon",
+              buttons: [{ id: 'b1', text: 'Redeem VIP Code 🛍️', type: 'url', url: '' }]
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' }
