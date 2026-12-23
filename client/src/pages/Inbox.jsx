@@ -110,6 +110,7 @@ export default function Inbox() {
           { event: 'INSERT', schema: 'public', table: 'messages' },
           (payload) => {
             const rawMessage = payload.new;
+            if (!rawMessage || rawMessage.type === 'moderated') return;
             console.log("📨 Real-time message received via Supabase Realtime:", rawMessage);
             
             const formattedMessage = {

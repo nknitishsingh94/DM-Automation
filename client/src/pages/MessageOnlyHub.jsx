@@ -78,6 +78,7 @@ const MessageOnlyHub = () => {
           { event: 'INSERT', schema: 'public', table: 'messages' },
           (payload) => {
             const rawMessage = payload.new;
+            if (!rawMessage || rawMessage.type === 'moderated') return;
             const formattedMessage = {
               ...rawMessage,
               _id: rawMessage.id,

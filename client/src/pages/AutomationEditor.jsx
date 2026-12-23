@@ -36,7 +36,10 @@ import {
   Video,
   Check,
   AlertTriangle,
-  PlusSquare
+  PlusSquare,
+  ShieldAlert,
+  ShieldCheck,
+  EyeOff
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
@@ -55,7 +58,7 @@ export default function AutomationEditor() {
   const { id } = useParams();
 
   const [selectedPlatform, setSelectedPlatform] = useState(isUniversal ? 'all' : (channel || 'instagram'));
-  const isDmOnlyTemplate = template && !['comments', 'auto_dm_links', 'sell_reel_comments', 'grow_followers_comments_flow', 'grow_followers_comments_quick', 'send_offers_live', 'auto_thank_positive', 'auto_thank_positive_comments', 'trigger_dms_live', 'auto_reply_comment_dm'].includes(template);
+  const isDmOnlyTemplate = template && !['comments', 'auto_dm_links', 'sell_reel_comments', 'grow_followers_comments_flow', 'grow_followers_comments_quick', 'send_offers_live', 'auto_thank_positive', 'auto_thank_positive_comments', 'trigger_dms_live', 'auto_reply_comment_dm', 'hide_negative_comments'].includes(template);
   const [anyStory, setAnyStory] = useState(isUniversal ? true : isDmOnlyTemplate ? true : false);
   const [anyKeyword, setAnyKeyword] = useState(false);
   const [keywords, setKeywords] = useState([]);
@@ -89,6 +92,19 @@ export default function AutomationEditor() {
   const [crmTag, setCrmTag] = useState('Email Lead');
   const [emailSuccessResponse, setEmailSuccessResponse] = useState("Awesome! Your email {{email}} has been saved to our CRM 🎉");
   const [crmWebhookUrl, setCrmWebhookUrl] = useState('');
+  const [isCommentModeration, setIsCommentModeration] = useState(template === 'hide_negative_comments');
+  const [modSensitivity, setModSensitivity] = useState('balanced');
+  const [modCategories, setModCategories] = useState(['negative', 'toxic', 'spam', 'links']);
+  const [modBlockedKeywords, setModBlockedKeywords] = useState('fake, scam, fraud, spam, phishing, bot, trash, worst');
+  const [modAllowKeywords, setModAllowKeywords] = useState('love, fire, sick edit, price, info, link');
+  const [modUseAiFilter, setModUseAiFilter] = useState(true);
+  const [modAction, setModAction] = useState('hide');
+  const [modTagSpammer, setModTagSpammer] = useState(true);
+  const [modTagValue, setModTagValue] = useState('Spam / Negative');
+  const [modMuteOffender, setModMuteOffender] = useState(false);
+  const [modTestInput, setModTestInput] = useState('');
+  const [modTestResult, setModTestResult] = useState(null);
+  const [testingModFilter, setTestingModFilter] = useState(false);
   const [loadingEdit, setLoadingEdit] = useState(!!id && id !== 'new');
   const [isEditMode, setIsEditMode] = useState(!!id && id !== 'new');
 
@@ -243,6 +259,31 @@ export default function AutomationEditor() {
         setKeywords(['LAUNCH', 'NEW', 'BUY', 'PRODUCT']);
         setMessage("🚀 Our new product is here! Check it out:");
         setButtons([{ text: 'Shop Now', url: 'https://' }]);
+      } else if (template === 'follow_first_freebie') {
+        setName('Follow First, Then Freebie');
+        setTriggerOnDms(true);
+        setTriggerOnComments(false);
+        setTriggerOnStories(false);
+        setAnyStory(true);
+        setPreviewMode('dm');
+        setRequireFollow(true);
+        setUnfollowedMessage("Hey! 👋 Please follow our profile first to unlock your free download link! Tap below once you've followed. 👇");
+        setKeywords(['FREEBIE', 'GIFT', 'FREE']);
+        setMessage("Verified! 🎉 Thanks so much for following us! Here is your free download link below 👇");
+        setButtons([{ text: 'Download Freebie 🎁', url: 'https://' }]);
+      } else if (template === 'hide_negative_comments') {
+        setName('Hide Negative / Spam Comments');
+        setTriggerOnComments(true);
+        setTriggerOnDms(false);
+        setTriggerOnStories(false);
+        setAnyStory(true);
+        setAnyKeyword(true);
+        setPreviewMode('comment');
+        setRequireFollow(false);
+        setIsCommentModeration(true);
+        setIsAI(false);
+        setPublicReply('');
+        setMessage('Hide Comment');
       } else if (template === 'get_collabs_stories') {
         setName('Story Collaborations');
         setTriggerOnStories(true);
@@ -312,6 +353,25 @@ export default function AutomationEditor() {
             if (data.crmTag) setCrmTag(data.crmTag);
             if (data.emailSuccessResponse) setEmailSuccessResponse(data.emailSuccessResponse);
             if (data.crmWebhookUrl) setCrmWebhookUrl(data.crmWebhookUrl);
+            if (data.isCommentModeration || data.triggerType === 'comment_moderation') {
+              setIsCommentModeration(true);
+              setPreviewMode('comment');
+              if (data.moderationConfig) {
+                if (data.moderationConfig.sensitivity) setModSensitivity(data.moderationConfig.sensitivity);
+                if (Array.isArray(data.moderationConfig.filterCategories)) setModCategories(data.moderationConfig.filterCategories);
+                if (data.moderationConfig.blockedKeywords !== undefined) {
+                  setModBlockedKeywords(Array.isArray(data.moderationConfig.blockedKeywords) ? data.moderationConfig.blockedKeywords.join(', ') : data.moderationConfig.blockedKeywords);
+                }
+                if (data.moderationConfig.allowKeywords !== undefined) {
+                  setModAllowKeywords(Array.isArray(data.moderationConfig.allowKeywords) ? data.moderationConfig.allowKeywords.join(', ') : data.moderationConfig.allowKeywords);
+                }
+                if (data.moderationConfig.useAiFilter !== undefined) setModUseAiFilter(data.moderationConfig.useAiFilter);
+                if (data.moderationConfig.moderationAction) setModAction(data.moderationConfig.moderationAction);
+                if (data.moderationConfig.tagSpammer !== undefined) setModTagSpammer(data.moderationConfig.tagSpammer);
+                if (data.moderationConfig.tagValue) setModTagValue(data.moderationConfig.tagValue);
+                if (data.moderationConfig.muteOffender !== undefined) setModMuteOffender(data.moderationConfig.muteOffender);
+              }
+            }
             if (data.isAnyPost !== undefined) setAnyStory(data.isAnyPost);
             if (data.postId) setSelectedContentId(data.postId);
           }
@@ -452,12 +512,44 @@ export default function AutomationEditor() {
     setButtons(buttons.filter((_, i) => i !== index));
   };
 
+  const handleTestModerationFilter = async () => {
+    if (!modTestInput.trim()) return;
+    setTestingModFilter(true);
+    try {
+      const token = localStorage.getItem('insta_agent_token');
+      const res = await fetch(`${API_BASE_URL}/api/moderation/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({
+          text: modTestInput.trim(),
+          config: {
+            sensitivity: modSensitivity,
+            filterCategories: modCategories,
+            blockedKeywords: modBlockedKeywords,
+            allowKeywords: modAllowKeywords,
+            useAiFilter: modUseAiFilter
+          }
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.result) {
+        setModTestResult(data.result);
+      } else {
+        notify(data.error || 'Failed to test comment filter', 'error');
+      }
+    } catch {
+      notify('Network error testing filter', 'error');
+    } finally {
+      setTestingModFilter(false);
+    }
+  };
+
   const handleCreate = async () => {
-    if (!anyKeyword && keywords.length === 0) {
+    if (!isCommentModeration && !anyKeyword && keywords.length === 0) {
       notify('Please add at least one keyword or select "Any keyword"', 'error');
       return;
     }
-    if (template !== 'send_affiliate_links' && !message.trim()) {
+    if (!isCommentModeration && template !== 'send_affiliate_links' && !message.trim()) {
       notify('Please enter a response message', 'error');
       return;
     }
@@ -554,6 +646,19 @@ export default function AutomationEditor() {
           crmTag: crmTag,
           emailSuccessResponse: emailSuccessResponse,
           crmWebhookUrl: crmWebhookUrl,
+          isCommentModeration: isCommentModeration,
+          triggerType: isCommentModeration ? 'comment_moderation' : undefined,
+          moderationConfig: isCommentModeration ? {
+            sensitivity: modSensitivity,
+            filterCategories: modCategories,
+            blockedKeywords: modBlockedKeywords,
+            allowKeywords: modAllowKeywords,
+            useAiFilter: modUseAiFilter,
+            moderationAction: modAction,
+            tagSpammer: modTagSpammer,
+            tagValue: modTagValue,
+            muteOffender: modMuteOffender
+          } : undefined,
           mediaUrl: template === 'send_affiliate_links' && finalCarouselItems.length > 0 ? JSON.stringify({ type: 'carousel', items: finalCarouselItems }) : '',
           status: 'Active'
         })
@@ -723,8 +828,44 @@ export default function AutomationEditor() {
                       )}
                     </div>
 
-                    {/* Comments Overlay (Bottom Sheet) - ONLY show if keywords exist */}
-                    {keywords.length > 0 && (
+                    {/* Comments Overlay (Bottom Sheet) - Moderation preview OR Keyword preview */}
+                    {isCommentModeration ? (
+                      <div style={{
+                        position: 'absolute', bottom: 0, left: 0, right: 0,
+                        height: '68%', background: '#121212',
+                        borderRadius: '24px 24px 0 0', padding: '16px 18px',
+                        boxShadow: '0 -10px 30px rgba(0,0,0,0.5)',
+                        zIndex: 5, display: 'flex', flexDirection: 'column', gap: '14px'
+                      }}>
+                        <div style={{ width: '36px', height: '4px', background: '#333', borderRadius: '2px', margin: '0 auto 2px' }}></div>
+                        <div style={{ color: 'white', fontSize: '0.85rem', fontWeight: '800', textAlign: 'center' }}>Comments Moderation</div>
+
+                        <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.12)', border: '1px dashed rgba(248, 113, 113, 0.5)' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                            <span style={{ color: '#fca5a5', fontSize: '0.7rem', fontWeight: '800' }}>@spammer_99</span>
+                            <span style={{ background: '#dc2626', color: 'white', fontSize: '0.58rem', fontWeight: '800', padding: '2px 6px', borderRadius: '999px' }}>
+                              {modAction === 'delete' ? 'DELETED BY AI SHIELD' : 'HIDDEN BY AI SHIELD'}
+                            </span>
+                          </div>
+                          <div style={{ color: '#9ca3af', fontSize: '0.72rem', textDecoration: 'line-through', opacity: 0.7 }}>
+                            Total scam!! Visit bit.ly/free-gift now
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '4px' }}>
+                          <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'linear-gradient(135deg, #10b981, #3b82f6)', flexShrink: 0 }}></div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ color: 'white', fontSize: '0.72rem', fontWeight: '800' }}>@happy_fan</span>
+                              <span style={{ color: '#10b981', fontSize: '0.6rem', fontWeight: '800' }}>• VISIBLE</span>
+                            </div>
+                            <div style={{ color: 'white', fontSize: '0.73rem', marginTop: '3px' }}>
+                              Love this reel! Price please? 🔥
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : keywords.length > 0 && (
                       <div style={{ 
                         position: 'absolute', bottom: 0, left: 0, right: 0, 
                         height: '65%', background: '#121212', 
@@ -832,7 +973,29 @@ export default function AutomationEditor() {
                         </div>
                       )}
 
-                      {/* Opening Message Flow */}
+                      {/* Follow Verification Gate Preview */}
+                  {requireFollow && !isCommentModeration && (
+                    <div style={{ alignSelf: 'flex-start', maxWidth: '88%' }}>
+                      <div style={{ background: '#1f2937', border: '1px solid #10b981', borderRadius: '18px 18px 18px 4px', overflow: 'hidden' }}>
+                        <div style={{ padding: '6px 12px', background: 'rgba(16, 185, 129, 0.18)', color: '#34d399', fontSize: '0.65rem', fontWeight: '800', letterSpacing: '0.04em' }}>
+                          FOLLOW VERIFICATION GATE
+                        </div>
+                        <div style={{ padding: '10px 14px', color: 'white', fontSize: '0.76rem', lineHeight: '1.4', borderBottom: '1px solid #374151' }}>
+                          {unfollowedMessage || "Please follow our profile first to unlock your link!"}
+                        </div>
+                        <div style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <div style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', padding: '5px 12px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '800', textAlign: 'center' }}>
+                            View Profile ↗
+                          </div>
+                          <div style={{ background: 'rgba(16, 185, 129, 0.18)', color: '#34d399', padding: '5px 12px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '800', textAlign: 'center' }}>
+                            I've Followed! ✅
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Opening Message Flow */}
                       {openingMessage && (
                         <div style={{ alignSelf: 'flex-start', maxWidth: '80%', background: 'var(--bg-card)', padding: '6px 8px 6px 12px', borderRadius: '0 8px 8px 8px', fontSize: '0.85rem', color: '#111b21', boxShadow: '0 1px 1px rgba(0,0,0,0.1)', position: 'relative' }}>
                           <span style={{ paddingRight: '45px', display: 'inline-block', whiteSpace: 'pre-line' }}>{openingMessageText}</span>
@@ -968,6 +1131,28 @@ export default function AutomationEditor() {
                       {triggerOnStories 
                         ? (anyKeyword ? 'Replied to your story' : `Replied to your story: ${keywords[0]}`) 
                         : (anyKeyword ? "Hey, I saw your post!" : keywords[0])}
+                    </div>
+                  )}
+
+                  {/* Follow Verification Gate Preview */}
+                  {requireFollow && !isCommentModeration && (
+                    <div style={{ alignSelf: 'flex-start', maxWidth: '88%' }}>
+                      <div style={{ background: '#1f2937', border: '1px solid #10b981', borderRadius: '18px 18px 18px 4px', overflow: 'hidden' }}>
+                        <div style={{ padding: '6px 12px', background: 'rgba(16, 185, 129, 0.18)', color: '#34d399', fontSize: '0.65rem', fontWeight: '800', letterSpacing: '0.04em' }}>
+                          FOLLOW VERIFICATION GATE
+                        </div>
+                        <div style={{ padding: '10px 14px', color: 'white', fontSize: '0.76rem', lineHeight: '1.4', borderBottom: '1px solid #374151' }}>
+                          {unfollowedMessage || "Please follow our profile first to unlock your link!"}
+                        </div>
+                        <div style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                          <div style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', padding: '5px 12px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '800', textAlign: 'center' }}>
+                            View Profile ↗
+                          </div>
+                          <div style={{ background: 'rgba(16, 185, 129, 0.18)', color: '#34d399', padding: '5px 12px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: '800', textAlign: 'center' }}>
+                            I've Followed! ✅
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
 
@@ -1240,7 +1425,8 @@ export default function AutomationEditor() {
 
 
 
-            {/* Step 1: Follower Growth Gating (NEW PRIORITY) */}
+            {/* Step 1: Follower Growth Gating (Hidden in Moderation mode) */}
+            {!isCommentModeration && (
             <div style={{ marginBottom: '18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                 <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#10b981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>1</div>
@@ -1290,6 +1476,7 @@ export default function AutomationEditor() {
                 )}
               </div>
             </div>
+            )}
             {/* Step 2: Select a Post (Restored) */}
             {(triggerOnComments || triggerOnStories) && !isUniversal && (
               <div style={{ marginBottom: '18px' }} onClick={() => setPreviewMode('comment')}>
@@ -1485,6 +1672,188 @@ export default function AutomationEditor() {
 
 
 
+            {isCommentModeration ? (
+              <>
+                {/* Moderation Step: AI Sentiment & Spam Filter Config */}
+                <div style={{ marginBottom: '18px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#7c3aed', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>3</div>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>AI Sentiment & Spam Filter</h3>
+                  </div>
+
+                  <div style={{ padding: '18px 20px', borderRadius: '14px', background: 'var(--bg-card)', border: '1px solid #ddd6fe', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>Filter Sensitivity</label>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                        {[
+                          { id: 'lenient', label: 'Lenient', sub: 'Only extreme spam/abuse' },
+                          { id: 'balanced', label: 'Balanced', sub: 'Toxic, scams & spam' },
+                          { id: 'strict', label: 'Strict', sub: 'All negative complaints' }
+                        ].map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setModSensitivity(s.id)}
+                            style={{
+                              padding: '10px 8px', borderRadius: '10px', cursor: 'pointer', textAlign: 'left',
+                              border: `1.5px solid ${modSensitivity === s.id ? '#7c3aed' : 'var(--border-subtle)'}`,
+                              background: modSensitivity === s.id ? '#f5f3ff' : 'var(--sidebar-bg)'
+                            }}
+                          >
+                            <div style={{ fontSize: '0.8rem', fontWeight: '800', color: modSensitivity === s.id ? '#6d28d9' : 'var(--text-main)' }}>{s.label}</div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px' }}>{s.sub}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>Auto-Hide Categories</label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                        {[
+                          { id: 'negative', label: 'Negative Sentiment' },
+                          { id: 'toxic', label: 'Toxic / Profanity' },
+                          { id: 'spam', label: 'Promotional Spam' },
+                          { id: 'links', label: 'External Links' }
+                        ].map((cat) => {
+                          const enabled = modCategories.includes(cat.id);
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setModCategories(enabled ? modCategories.filter(x => x !== cat.id) : [...modCategories, cat.id])}
+                              style={{
+                                padding: '7px 12px', borderRadius: '999px', fontSize: '0.78rem', fontWeight: '700', cursor: 'pointer',
+                                border: `1px solid ${enabled ? '#fecaca' : 'var(--border-subtle)'}`,
+                                background: enabled ? '#fef2f2' : 'var(--sidebar-bg)',
+                                color: enabled ? '#dc2626' : 'var(--text-muted)'
+                              }}
+                            >
+                              {enabled ? '✓ ' : '+ '}{cat.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', borderRadius: '10px', background: '#faf5ff', border: '1px solid #e9d5ff' }}>
+                      <div>
+                        <div style={{ fontSize: '0.82rem', fontWeight: '800', color: '#6b21a8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Sparkles size={14} /> AI Semantic Detection
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#7e22ce' }}>Understands sarcasm & nuanced toxicity without blocking fans</div>
+                      </div>
+                      <div
+                        onClick={() => setModUseAiFilter(!modUseAiFilter)}
+                        style={{ width: '40px', height: '22px', borderRadius: '11px', background: modUseAiFilter ? '#7c3aed' : 'var(--border-subtle)', position: 'relative', cursor: 'pointer', transition: 'all 0.3s' }}
+                      >
+                        <div style={{ width: '16px', height: '16px', borderRadius: '50%', background: 'var(--bg-card)', position: 'absolute', top: '3px', left: modUseAiFilter ? '21px' : '3px', transition: 'all 0.3s' }} />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>Custom Blocked Words (Comma Separated)</label>
+                      <textarea
+                        value={modBlockedKeywords}
+                        onChange={(e) => setModBlockedKeywords(e.target.value)}
+                        placeholder="fake, scam, fraud, phishing, spam"
+                        style={{ width: '100%', height: '58px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--sidebar-bg)', fontSize: '0.82rem', resize: 'none', outline: 'none' }}
+                      />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: 'var(--text-muted)', marginBottom: '6px', textTransform: 'uppercase' }}>Safe Allowlist Phrases (Never Hide)</label>
+                      <input
+                        type="text"
+                        value={modAllowKeywords}
+                        onChange={(e) => setModAllowKeywords(e.target.value)}
+                        placeholder="love, fire, sick edit, price, info, link"
+                        style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--sidebar-bg)', fontSize: '0.82rem', outline: 'none', boxSizing: 'border-box' }}
+                      />
+                    </div>
+
+                    {/* Live Test Bench inside Editor */}
+                    <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ fontSize: '0.76rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <ShieldAlert size={14} color="#e11d48" /> Test Comment Against Filter
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <input
+                          type="text"
+                          value={modTestInput}
+                          onChange={(e) => setModTestInput(e.target.value)}
+                          onKeyDown={(e) => e.key === 'Enter' && handleTestModerationFilter()}
+                          placeholder="Try: Total scam bit.ly/xyz or Love this reel!"
+                          style={{ flex: 1, padding: '9px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', fontSize: '0.8rem', outline: 'none' }}
+                        />
+                        <button
+                          type="button"
+                          disabled={testingModFilter || !modTestInput.trim()}
+                          onClick={handleTestModerationFilter}
+                          style={{ padding: '9px 14px', borderRadius: '8px', border: 'none', background: '#7c3aed', color: 'white', fontWeight: '700', fontSize: '0.78rem', cursor: 'pointer' }}
+                        >
+                          {testingModFilter ? 'Testing...' : 'Test'}
+                        </button>
+                      </div>
+                      {modTestResult && (
+                        <div style={{ marginTop: '8px', padding: '8px 10px', borderRadius: '8px', fontSize: '0.76rem', background: modTestResult.shouldHide ? '#fef2f2' : '#ecfdf5', color: modTestResult.shouldHide ? '#991b1b' : '#065f46', border: `1px solid ${modTestResult.shouldHide ? '#fecaca' : '#a7f3d0'}` }}>
+                          <strong>{modTestResult.shouldHide ? 'WOULD HIDE' : 'WOULD ALLOW'}</strong> [{modTestResult.category}] — {modTestResult.reason}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Moderation Step 4: Shield Action */}
+                <div style={{ marginBottom: '24px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                    <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#e11d48', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>4</div>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Shield Action</h3>
+                  </div>
+
+                  <div style={{ padding: '18px 20px', borderRadius: '14px', background: '#fff1f2', border: '1px solid #fecdd3', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#881337', marginBottom: '6px', textTransform: 'uppercase' }}>When Toxic / Spam Detected</label>
+                      <select
+                        value={modAction}
+                        onChange={(e) => setModAction(e.target.value)}
+                        style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #fda4af', background: 'var(--bg-card)', fontSize: '0.84rem', fontWeight: '700', color: '#881337', outline: 'none' }}
+                      >
+                        <option value="hide">👁️‍🗨️ Hide Comment Instantly (Recommended)</option>
+                        <option value="delete">🗑️ Delete Comment Permanently</option>
+                      </select>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#881337' }}>Tag Offending User in CRM</div>
+                        <div style={{ fontSize: '0.7rem', color: '#9f1239' }}>Save commenter with tag "{modTagValue || 'Spam / Negative'}"</div>
+                      </div>
+                      <input type="checkbox" checked={modTagSpammer} onChange={(e) => setModTagSpammer(e.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#e11d48', cursor: 'pointer' }} />
+                    </div>
+
+                    {modTagSpammer && (
+                      <input
+                        type="text"
+                        value={modTagValue}
+                        onChange={(e) => setModTagValue(e.target.value)}
+                        placeholder="Spam / Negative"
+                        style={{ width: '100%', padding: '8px 10px', borderRadius: '8px', border: '1px solid #fda4af', background: 'var(--bg-card)', fontSize: '0.8rem', outline: 'none', boxSizing: 'border-box' }}
+                      />
+                    )}
+
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#881337' }}>Mute Auto-DM Replies for Spammers</div>
+                        <div style={{ fontSize: '0.7rem', color: '#9f1239' }}>Prevent DM automations from messaging flagged trolls</div>
+                      </div>
+                      <input type="checkbox" checked={modMuteOffender} onChange={(e) => setModMuteOffender(e.target.checked)} style={{ width: '16px', height: '16px', accentColor: '#e11d48', cursor: 'pointer' }} />
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+            <>
             <div 
               onClick={() => setPreviewMode('comment')}
               style={{ marginBottom: '18px', cursor: 'pointer' }}
@@ -1901,8 +2270,8 @@ export default function AutomationEditor() {
               )}
 
 
-              {/* Public Comment Reply (Now shown if triggerOnComments is true) */}
-              {triggerOnComments && (
+              {/* Public Comment Reply (Now shown if triggerOnComments is true and not moderation) */}
+              {triggerOnComments && !isCommentModeration && (
                 <div style={{ marginTop: '16px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
                     <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Public Comment Reply</h4>
@@ -1933,6 +2302,8 @@ export default function AutomationEditor() {
                 </div>
               )}
             </div>
+            </>
+            )}
 
             <button
               onClick={handleCreate}

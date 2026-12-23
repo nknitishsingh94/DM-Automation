@@ -40,7 +40,7 @@ import Contact from './models/Contact.js';
 import Flow from './models/Flow.js';
 import ScheduledPost from './models/ScheduledPost.js';
 import PostLog from './models/PostLog.js';
-import { runFlow } from './utils/FlowRunner.js';
+import { runFlow, processStaleFlowReminders } from './utils/FlowRunner.js';
 import { sendMessageToInstagram, sendWhatsAppMessage, sendPrivateReply, sendPublicComment } from './utils/metaApi.js';
 import authRoutes from './routes/auth.js';
 import ChatMessage from './models/ChatMessage.js';
@@ -58,6 +58,7 @@ import apiKeyRoutes from './routes/apiKeys.js';
 import postsRoutes from './routes/posts.js';
 import analyticsRoutes from './routes/analytics.js';
 import adminRoutes from './routes/admin.js';
+import moderationRoutes from './routes/moderation.js';
 import { setupSwagger } from './swagger.js';
 import { generateAIResponse } from './utils/aiHandler.js';
 import { supabase, supabaseAdmin, convertObjectIDToUUID } from './utils/supabase.js';
@@ -298,6 +299,7 @@ app.use('/api/api-keys', apiKeyRoutes);
 app.use('/api/posts', postsRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/moderation', moderationRoutes);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', domain: req.hostname, timestamp: new Date() }));
 app.get('/api/ping', (req, res) => res.send('pong'));
@@ -446,6 +448,22 @@ app.get('/api/campaigns', verifyToken, async (req, res) => {
     res.json(campaigns);
   } catch (err) {
     console.error("❌ Error fetching campaigns:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/campaigns/:id', verifyToken, async (req, res) => {
+  try {
+    const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
+    const campaign = await Campaign.findOne({
+      _id: req.params.id,
+      userId: { $in: sharedUserIds },
+      workspaceId: req.workspaceId
+    });
+    if (!campaign) return res.status(404).json({ error: 'Campaign not found' });
+    res.json(campaign);
+  } catch (err) {
+    console.error("❌ Error fetching campaign:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -1369,10 +1387,35 @@ app.delete('/api/scheduling/:id', verifyToken, async (req, res) => {
 });
 
 
+app.get('/api/contacts', verifyToken, async (req, res) => {
+  try {
+    const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
+    const contacts = await Contact.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ lastActive: -1 });
+    res.json(contacts);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/contacts/:id', verifyToken, async (req, res) => {
+  try {
+    const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
+    const contact = await Contact.findOneAndUpdate(
+      { _id: req.params.id, userId: { $in: sharedUserIds }, workspaceId: req.workspaceId },
+      { ...req.body },
+      { new: true }
+    );
+    if (!contact) return res.status(404).json({ error: 'Contact not found' });
+    res.json(contact);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/messages', verifyToken, async (req, res) => {
   const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
   const messages = await Message.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ timestamp: 1 });
-  res.json(messages);
+  res.json((messages || []).filter(m => m.type !== 'moderated'));
 });
 
 app.get('/api/messages/contact/:chatId', verifyToken, async (req, res) => {
@@ -1383,7 +1426,7 @@ app.get('/api/messages/contact/:chatId', verifyToken, async (req, res) => {
       chatId: req.params.chatId,
       workspaceId: req.workspaceId
     }).sort({ timestamp: -1 }).limit(100);
-    res.json(messages);
+    res.json((messages || []).filter(m => m.type !== 'moderated'));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1431,7 +1474,11 @@ app.post('/api/messages', verifyToken, async (req, res) => {
     });
 
     if (sender === 'user') {
-      processAutoReply(targetUserId, platform || 'instagram', chatId, text, 'dm', null, null, null, req.workspaceId).catch(e => console.error(e));
+      import('./services/core/automationCore.js')
+        .then(({ processAutoReply }) =>
+          processAutoReply(targetUserId, platform || 'instagram', chatId, text, 'dm', null, null, null, req.workspaceId)
+        )
+        .catch(e => console.error(e));
     }
 
     res.json(newMessage);
@@ -2900,6 +2947,7 @@ app.get('/api/cron/publish', async (req, res) => {
   console.log('⏰ [CRON] Vercel Cron Job triggered scheduling check...');
   const startTime = Date.now();
   const workerResult = await runSchedulingWorker();
+  await processStaleFlowReminders().catch(err => console.warn('⚠️ Stale flow reminder error:', err.message));
   const elapsed = Date.now() - startTime;
   console.log(`✅ [CRON] Worker finished in ${elapsed}ms`);
   res.json({ success: true, message: 'Scheduling check completed', elapsed, workerResult });
@@ -3223,6 +3271,9 @@ if (!process.env.VERCEL) {
     setInterval(() => {
       runSchedulingWorker().catch(err => {
         console.error("❌ Error in persistent local scheduler:", err.message);
+      });
+      processStaleFlowReminders().catch(err => {
+        console.error("❌ Error in stale flow reminder check:", err.message);
       });
     }, 15 * 1000);
 

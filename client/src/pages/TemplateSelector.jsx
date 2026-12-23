@@ -36,7 +36,7 @@ export default function TemplateSelector() {
     { id: 'launch_new_product', category: 'Sales & Offers', title: 'Launch a New Product', desc: 'Send announcements and purchase links for a launch', icon: 'Rocket' },
 
     { id: 'grow_followers_comments_flow', category: 'Audience Growth', title: 'Grow Followers from Comments', desc: 'Verify follow status before giving a reward', icon: 'Users' },
-    { id: 'follow_first_freebie', category: 'Audience Growth', title: 'Follow First Then Freebie', desc: 'Require a follow before sending a free resource', icon: 'Gift' },
+    { id: 'follow_first_freebie', category: 'Audience Growth', title: 'Follow First Then Freebie', desc: 'Verify profile follow status automatically before sending the download link', icon: 'Gift' },
     { id: 'run_giveaway', category: 'Audience Growth', title: 'Run a Giveaway', desc: 'Verify follows and comments for giveaway entries', icon: 'Trophy' },
     { id: 'grow_youtube', category: 'Audience Growth', title: 'Grow Your YouTube', desc: 'Send YouTube links and track subscriptions', icon: 'Youtube' },
     { id: 'grow_podcast', category: 'Audience Growth', title: 'Grow Your Podcast', desc: 'Send podcast links and track listeners', icon: 'Headphones' },
@@ -48,14 +48,14 @@ export default function TemplateSelector() {
     { id: 'recognize_questions_ai', category: 'AI & Support', title: 'Recognize Questions with AI', desc: 'Search knowledge base and generate answers', icon: 'HelpCircle' },
     { id: 'answer_faqs_stories', category: 'AI & Support', title: 'Answer FAQs from Stories', desc: 'AI detects questions from story replies and answers', icon: 'MessageSquare' },
     { id: 'automate_conv_ai', category: 'AI & Support', title: 'Automate Conversations', desc: 'AI understands intent, collects info, and recommends', icon: 'Cpu' },
-    { id: 'hide_negative_comments', category: 'AI & Support', title: 'Hide Negative Comments', desc: 'AI sentiment analysis to hide negative comments', icon: 'ShieldAlert' },
+    { id: 'hide_negative_comments', category: 'AI & Support', title: 'Hide Negative / Spam Comments', desc: 'AI sentiment filter that automatically hides toxic or spammy comments instantly', icon: 'ShieldAlert' },
     { id: 'auto_thank_positive', category: 'AI & Support', title: 'Auto-Thank Positive Comments', desc: 'Like and thank positive comments automatically', icon: 'Heart' },
     { id: 'auto_like_positive_dms', category: 'AI & Support', title: 'Auto-Like Positive Messages', desc: 'Sentiment analysis to like positive DMs', icon: 'ThumbsUp' },
 
     { id: 'comments', category: 'Advanced', title: 'Auto-DM Links from Comments', desc: 'Classic trigger to send links and track clicks from comments', icon: 'Link' },
     { id: 'auto_send_links_dm', category: 'Advanced', title: 'Auto-Send Links in DM', desc: 'Keyword trigger to send website links in DM', icon: 'Send' },
     { id: 'custom_flow', category: 'Advanced', title: 'Create a Custom Flow', desc: 'Start from scratch with triggers, conditions, and actions', icon: 'PlusCircle' }
-  ].map((t, index) => ({ ...t, comingSoon: index >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' }));
+  ].map((t, index) => ({ ...t, comingSoon: index >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' && t.id !== 'hide_negative_comments' && t.id !== 'follow_first_freebie' }));
 
   const getIcon = (iconName) => {
     switch (iconName) {

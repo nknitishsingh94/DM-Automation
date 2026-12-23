@@ -341,4 +341,83 @@ export const checkFollowerStatus = async (platform, chatId, userId, preloadedSet
   }
 };
 
+const resolveMetaAccessToken = async (platform, userId = null, manualToken = null, preloadedSettings = null) => {
+  let accessToken = manualToken;
+  if (!accessToken && userId) {
+    const userSettings = preloadedSettings || await Settings.findOne({ userId });
+    if (userSettings) {
+      if (platform === 'threads') {
+        accessToken = userSettings.threadsAccessToken;
+      } else if (platform === 'facebook') {
+        accessToken = userSettings.facebookAccessToken || userSettings.instagramAccessToken;
+      } else {
+        accessToken = userSettings.instagramAccessToken || userSettings.facebookAccessToken;
+      }
+    }
+  }
+  if (!accessToken) {
+    accessToken = platform === 'threads'
+      ? (process.env.THREADS_ACCESS_TOKEN || process.env.META_PAGE_ACCESS_TOKEN)
+      : process.env.META_PAGE_ACCESS_TOKEN;
+  }
+  return accessToken;
+};
+
+/**
+ * Meta Graph API Helper: Hide / Unhide a Comment (Instagram, Facebook, Threads)
+ */
+export const hideComment = async (platform = 'instagram', commentId, hide = true, userId = null, manualToken = null, preloadedSettings = null) => {
+  try {
+    if (!commentId) return { success: false, error: 'Missing commentId' };
+
+    const accessToken = await resolveMetaAccessToken(platform, userId, manualToken, preloadedSettings);
+    if (!accessToken) {
+      console.warn(`⚠️ [Moderation] No access token found. Simulating comment ${hide ? 'hide' : 'unhide'} for ${commentId}.`);
+      return { success: true, simulated: true, hidden: Boolean(hide) };
+    }
+
+    const shouldHide = Boolean(hide);
+    if (platform === 'threads') {
+      const url = `https://graph.facebook.com/v19.0/${commentId}/manage_reply`;
+      const res = await axios.post(url, { hide: shouldHide, access_token: accessToken }, { timeout: 6000 });
+      return { success: true, hidden: shouldHide, data: res.data };
+    }
+
+    const url = `https://graph.facebook.com/v19.0/${commentId}`;
+    const payload = platform === 'facebook'
+      ? { is_hidden: shouldHide, access_token: accessToken }
+      : { hide: shouldHide, access_token: accessToken };
+
+    const res = await axios.post(url, payload, { timeout: 6000 });
+    return { success: true, hidden: shouldHide, data: res.data };
+  } catch (err) {
+    const errorData = err.response?.data?.error?.message || err.response?.data || err.message;
+    console.error(`❌ HIDE COMMENT FAIL (${platform}, ${commentId}):`, JSON.stringify(errorData));
+    return { success: false, error: errorData };
+  }
+};
+
+/**
+ * Meta Graph API Helper: Delete a Comment (Instagram, Facebook, Threads)
+ */
+export const deleteComment = async (platform = 'instagram', commentId, userId = null, manualToken = null, preloadedSettings = null) => {
+  try {
+    if (!commentId) return { success: false, error: 'Missing commentId' };
+
+    const accessToken = await resolveMetaAccessToken(platform, userId, manualToken, preloadedSettings);
+    if (!accessToken) {
+      console.warn(`⚠️ [Moderation] No access token found. Simulating comment delete for ${commentId}.`);
+      return { success: true, simulated: true, deleted: true };
+    }
+
+    const url = `https://graph.facebook.com/v19.0/${commentId}`;
+    const res = await axios.delete(url, { params: { access_token: accessToken }, timeout: 6000 });
+    return { success: true, deleted: true, data: res.data };
+  } catch (err) {
+    const errorData = err.response?.data?.error?.message || err.response?.data || err.message;
+    console.error(`❌ DELETE COMMENT FAIL (${platform}, ${commentId}):`, JSON.stringify(errorData));
+    return { success: false, error: errorData };
+  }
+};
+
 export { sendWhatsAppMessage, publishInstagramContent, publishFacebookContent, checkMediaReadiness, publishThreadsContent };

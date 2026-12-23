@@ -168,6 +168,7 @@ export default function Audiences() {
       'Customer': { bg: '#f0fdf4', text: '#15803d', border: '#dcfce7' },
       'VIP': { bg: '#faf5ff', text: '#7e22ce', border: '#f3e8ff' },
       'Spam': { bg: '#fef2f2', text: '#b91c1c', border: '#fee2e2' },
+      'Spam / Negative': { bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' },
       'Interested': { bg: '#eff6ff', text: '#1d4ed8', border: '#dbeafe' }
     };
     return colors[tag] || { bg: 'var(--sidebar-bg)', text: 'var(--text-muted)', border: 'var(--border-subtle)' };
@@ -309,7 +310,7 @@ export default function Audiences() {
                 </button>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-                {['Lead', 'Customer', 'VIP', 'Interested', 'Spam'].map(preset => (
+                {['Lead', 'Customer', 'VIP', 'Interested', 'Spam', 'Spam / Negative'].map(preset => (
                   <button 
                     key={preset}
                     onClick={() => { setTagInput(preset); }}

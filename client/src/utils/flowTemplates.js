@@ -254,12 +254,57 @@ export const getTemplateData = (templateId) => {
       };
     case 'follow_first_freebie':
       return {
-        name: 'Follow First Then Freebie',
+        name: 'Follow First, Then Freebie',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User DMs FREEBIE" } },
-          { id: '2', type: 'condition', position: { x: 350, y: 150 }, data: { condition: 'Is Follower' } },
-          { id: '3', type: 'message', position: { x: 650, y: 50 }, data: { title: "Send Freebie", text: "Here is your freebie! Enjoy 🎁", buttons: [{id: 'b1', text: 'Download', type: 'url'}] } },
-          { id: '4', type: 'message', position: { x: 650, y: 250 }, data: { title: "Ask to Follow", text: "Please follow our page first to get the freebie! 😊" } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 40, y: 150 },
+            data: {
+              title: "When...",
+              text: "User DMs or comments FREEBIE",
+              keyword: "FREEBIE",
+              publicReplyText: "Just sent your check-in DM! Verify follow to unlock your freebie 🎁",
+              triggers: [
+                { title: "User sends a message", subtext: "Message contains FREEBIE" },
+                { title: "User comments on your Post or Reel", subtext: "Comment contains FREEBIE" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'condition',
+            position: { x: 370, y: 150 },
+            data: {
+              condition: "Is Follower",
+              conditionType: "is_follower",
+              requireFollowGate: true,
+              profileButtonText: "View Profile",
+              recheckButtonText: "I've Followed! ✅",
+              profileUrl: "",
+              retryMessage: "It looks like you haven't followed yet! Please tap View Profile to follow first, then tap Try Again below. 😊"
+            }
+          },
+          {
+            id: '3',
+            type: 'message',
+            position: { x: 730, y: 40 },
+            data: {
+              title: "Send Freebie",
+              text: "Verified! 🎉 Thanks so much for following us, {{name}}! Here is your free download link below 👇",
+              buttons: [{ id: 'b1', text: 'Download Freebie 🎁', type: 'url', url: '' }]
+            }
+          },
+          {
+            id: '4',
+            type: 'message',
+            position: { x: 730, y: 270 },
+            data: {
+              title: "Ask to Follow",
+              text: "Hey {{name}}! 👋 Please follow our profile first to get the free download link.\n\nTap View Profile to follow us, then click \"I've Followed! ✅\" below!",
+              isFollowGatePrompt: true
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' },
@@ -375,11 +420,48 @@ export const getTemplateData = (templateId) => {
 
     case 'hide_negative_comments':
       return {
-        name: 'Hide Negative Comments',
+        name: 'Hide Negative / Spam Comments',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User posts any comment" } },
-          { id: '2', type: 'condition', position: { x: 350, y: 150 }, data: { condition: 'Contains negative words (fake, scam, etc.)' } },
-          { id: '3', type: 'message', position: { x: 650, y: 50 }, data: { title: "System Action", text: "Hide Comment" } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 50, y: 150 },
+            data: {
+              title: "When User Comments",
+              text: "Monitor Instagram & Facebook comments",
+              keyword: "*",
+              triggers: [
+                { title: "Instagram Comments", subtext: "Every new comment on Posts & Reels" },
+                { title: "Facebook Comments", subtext: "Every new comment on Page posts" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'condition',
+            position: { x: 390, y: 140 },
+            data: {
+              condition: "AI Sentiment + Spam Filter",
+              conditionType: "ai_sentiment_moderation",
+              sensitivity: "balanced",
+              filterCategories: ["negative", "toxic", "spam", "links"],
+              blockedKeywords: "fake, scam, fraud, spam, phishing, bot, trash, worst",
+              allowKeywords: "love, fire, sick edit, price, info, link",
+              useAiFilter: true
+            }
+          },
+          {
+            id: '3',
+            type: 'action',
+            position: { x: 740, y: 90 },
+            data: {
+              title: "Hide Comment Shield",
+              action: "hide_comment",
+              tagSpammer: true,
+              tagValue: "Spam / Negative",
+              muteOffender: false
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' },

@@ -8,6 +8,7 @@ import Message from '../models/Message.js';
 import User from '../models/User.js';
 import { getSharedUserIdsSync, io } from '../index.js';
 import { checkFollowerStatus, sendMessageToInstagram, sendPublicComment } from '../utils/metaApi.js';
+import { verifyFlowFollowAndContinue } from '../utils/FlowRunner.js';
 
 const webhookCache = new Map();
 
@@ -260,6 +261,39 @@ router.post('/webhook', async (req, res) => {
             }
           }
 
+          if (payload.startsWith('FLOW_CHECK_FOLLOW:')) {
+            const [, fId, cNodeId, aNodeId] = payload.split(':');
+            try {
+              const allSettings = await Settings.find({
+                $or: [{ instagramPageId: pageId }, { businessAccountId: pageId }, { facebookPageId: pageId }]
+              });
+              const targetSetting = allSettings[0];
+              const uid = targetSetting?.userId;
+              const wsId = targetSetting?.workspaceId || null;
+              if (uid) {
+                const sharedUids = getSharedUserIdsSync(uid, wsId);
+                const cQuery = { chatId: senderId, userId: { $in: sharedUids } };
+                if (wsId) cQuery.workspaceId = wsId;
+                const contact = await Contact.findOne(cQuery);
+                await verifyFlowFollowAndContinue({
+                  userId: uid,
+                  contact: contact || { chatId: senderId, userId: uid, workspaceId: wsId, tags: [] },
+                  platform,
+                  workspaceId: wsId,
+                  userSettings: targetSetting,
+                  sharedUids,
+                  io,
+                  flowIdOverride: fId,
+                  condNodeIdOverride: cNodeId,
+                  askNodeIdOverride: aNodeId,
+                  isPostbackClick: true
+                });
+              }
+            } catch (err) {
+              console.error("Error processing FLOW_CHECK_FOLLOW_ postback:", err);
+            }
+          }
+
           if (payload.startsWith('CHECK_FOLLOW_')) {
             const campaignId = payload.split('_')[2];
             try {
@@ -392,6 +426,7 @@ router.post('/webhook', async (req, res) => {
 
           const text = val.text || val.message;
           const senderId = val.from?.id;
+          const senderUsername = val.from?.username;
           const commentId = val.comment_id || val.id;
           const mediaId = val.media?.id || val.post_id || val.video_id || val.photo_id;
           console.log(`[webhook DEBUG] Extracted comment values: text="${text}", senderId="${senderId}", commentId="${commentId}", mediaId="${mediaId}", item="${val.item || 'N/A'}" (from val.media?.id="${val.media?.id}", val.post_id="${val.post_id}", val.video_id="${val.video_id}")`);
@@ -481,15 +516,30 @@ router.post('/webhook', async (req, res) => {
                 }
               })();
 
+              const senderName = senderUsername ? `@${senderUsername.replace(/^@/, '')}` : (val.from?.name || '');
+
               const replyPromise = (async () => {
                 try {
-                  await processAutoReply(targetUserId.toString(), platform, senderId, text, 'comment', commentId, accessToken, mediaId, targetWorkspaceId);
+                  await processAutoReply(targetUserId.toString(), platform, senderId, text, 'comment', commentId, accessToken, mediaId, targetWorkspaceId, senderName);
                 } catch (err) {
                   console.error("🔥 Comment Reply error:", err);
                 }
               })();
 
               await Promise.all([saveAndEmitPromise, replyPromise]);
+              if (senderUsername) {
+                try {
+                  const sharedUids = getSharedUserIdsSync(targetUserId, targetWorkspaceId);
+                  const cQuery = { userId: { $in: sharedUids }, chatId: senderId };
+                  if (targetWorkspaceId) cQuery.workspaceId = targetWorkspaceId;
+                  const existingContact = await Contact.findOne(cQuery);
+                  if (existingContact && (!existingContact.name || existingContact.name === senderId)) {
+                    await Contact.findByIdAndUpdate(existingContact.id || existingContact._id, {
+                      name: `@${senderUsername.replace(/^@/, '')}`
+                    });
+                  }
+                } catch (e) {}
+              }
             }
           } else {
             console.log(`⏭️ Skipping comment: text missing or sender is the page itself.`);
@@ -508,26 +558,56 @@ router.post('/webhook', async (req, res) => {
 
             for (const contact of contacts) {
               if (contact.pendingCampaignId.startsWith('OPENING:')) continue;
-              console.log(`🎯 AUTO-TRIGGER: User ${senderId} followed! Sending pending campaign ${contact.pendingCampaignId} in workspace ${contact.workspaceId}`);
+              if (contact.pendingCampaignId.startsWith('FLOW_WAIT:') || contact.pendingCampaignId.startsWith('EMAIL_WAIT:')) continue;
 
               const targetUserId = contact.userId;
-              const campaignId = contact.pendingCampaignId;
               const targetWorkspaceId = contact.workspaceId;
+              const userSettingsQuery = { userId: targetUserId };
+              if (targetWorkspaceId) userSettingsQuery.workspaceId = targetWorkspaceId;
+              const userSettings = await Settings.findOne(userSettingsQuery);
+              const activeToken = userSettings?.instagramAccessToken || userSettings?.facebookAccessToken || process.env.META_PAGE_ACCESS_TOKEN;
 
-              await Contact.findByIdAndUpdate(contact._id || contact.id, { $unset: { pendingCampaignId: 1 } });
+              if (contact.pendingCampaignId.startsWith('FLOW_FOLLOW_WAIT:')) {
+                console.log(`🎯 FLOW FOLLOW AUTO-TRIGGER: User ${senderId} followed! Delivering freebie for ${contact.pendingCampaignId}`);
+                const sharedUids = getSharedUserIdsSync(targetUserId, targetWorkspaceId);
+                await verifyFlowFollowAndContinue({
+                  userId: targetUserId,
+                  contact,
+                  platform,
+                  workspaceId: targetWorkspaceId,
+                  passedToken: activeToken,
+                  userSettings,
+                  sharedUids,
+                  io,
+                  bypassFollowApi: true
+                });
+                continue;
+              }
+
+              console.log(`🎯 AUTO-TRIGGER: User ${senderId} followed! Sending pending campaign ${contact.pendingCampaignId} in workspace ${contact.workspaceId}`);
+              const campaignId = contact.pendingCampaignId;
 
               const match = await Campaign.findById(campaignId);
               if (match && match.status === 'Active') {
-                const userSettingsQuery = { userId: targetUserId };
-                if (targetWorkspaceId) userSettingsQuery.workspaceId = targetWorkspaceId;
-                const userSettings = await Settings.findOne(userSettingsQuery);
-                const activeToken = userSettings?.instagramAccessToken || userSettings?.facebookAccessToken || process.env.META_PAGE_ACCESS_TOKEN;
+                const updatedTags = Array.isArray(contact.tags) ? [...contact.tags] : [];
+                if (!updatedTags.includes('Follower')) updatedTags.push('Follower');
+                if (platform === 'facebook' && !updatedTags.includes('FacebookFollower')) updatedTags.push('FacebookFollower');
+                await Contact.findByIdAndUpdate(contact._id || contact.id, { $unset: { pendingCampaignId: 1 }, tags: updatedTags });
 
                 try {
-                  await processAutoReply(targetUserId.toString(), platform, senderId, "[FOLLOW_TRIGGER]", 'dm', null, activeToken, null, targetWorkspaceId);
+                  if (match.openingMessage && match.openingMessageText) {
+                    const btnText = match.openingMessageButton || "Click to Continue 👇";
+                    await sendMessageToInstagram(platform, senderId, match.openingMessageText, '', match.userId, btnText, activeToken, [], `CAMP_${match._id}`);
+                    await Contact.findByIdAndUpdate(contact._id || contact.id, { pendingCampaignId: `OPENING:${match._id}` });
+                  } else {
+                    await sendMessageToInstagram(platform, senderId, match.response, match.mediaUrl || match.videoUrl || match.linkUrl, match.userId, match.buttonText, activeToken, match.buttons);
+                    await Campaign.findByIdAndUpdate(match._id || match.id, { $inc: { dmsSent: 1 } }).catch(() => {});
+                  }
                 } catch (err) {
                   console.error("🔥 Follow Auto-Trigger error:", err);
                 }
+              } else {
+                await Contact.findByIdAndUpdate(contact._id || contact.id, { $unset: { pendingCampaignId: 1 } });
               }
             }
           }

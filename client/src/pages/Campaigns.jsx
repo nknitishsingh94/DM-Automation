@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Zap, Plus, Trash2, Power, MessageCircle, MessageSquare, Instagram, Facebook, AlertCircle, CheckCircle, Video, Link as LinkIcon, History, X, Crown, Edit2, Globe, Share2, Sparkles, Brain, Bot } from 'lucide-react';
+import { Zap, Plus, Trash2, Power, MessageCircle, MessageSquare, Instagram, Facebook, AlertCircle, CheckCircle, Video, Link as LinkIcon, History, X, Crown, Edit2, Globe, Share2, Sparkles, Brain, Bot, ShieldAlert } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ModerationShieldModal from '../components/ModerationShieldModal';
 
 export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const navigate = useNavigate();
@@ -54,6 +55,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const [uploading, setUploading] = useState(false);
   const [isMobile] = useState(window.innerWidth < 768);
   const [generatingAI, setGeneratingAI] = useState(false);
+  const [showModerationModal, setShowModerationModal] = useState(false);
 
   const handleGenerateAI = async (isEdit = false) => {
     const token = localStorage.getItem('insta_agent_token');
@@ -450,6 +452,25 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
             Manage and monitor your live reply automation campaigns across all channels.
           </p>
         </div>
+        <button
+          onClick={() => setShowModerationModal(true)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            padding: '10px 16px',
+            borderRadius: '12px',
+            border: '1px solid #fecdd3',
+            background: '#fff1f2',
+            color: '#e11d48',
+            fontWeight: '700',
+            fontSize: '0.85rem',
+            cursor: 'pointer',
+            boxShadow: '0 2px 6px rgba(225, 29, 72, 0.08)'
+          }}
+        >
+          <ShieldAlert size={16} /> AI Comment Shield Logs
+        </button>
       </div>
 
       {message.text && (
@@ -466,13 +487,14 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
               const isAllThree = campaign.triggerOnDms && campaign.triggerOnComments && campaign.triggerOnStories;
               const isStory = (campaign.triggerOnStories || campaign.triggerSource === 'story_mention') && !isAllThree;
               const isComment = (campaign.triggerOnComments || campaign.triggerSource === 'comment') && !isAllThree;
+              const isMod = Boolean(campaign.isCommentModeration || campaign.triggerType === 'comment_moderation');
 
               return (
                 <div key={campaign._id} style={{ 
                   background: 'var(--bg-card)', 
                   borderRadius: '24px', 
                   padding: '24px 20px 20px', 
-                  border: '1px solid rgba(226, 232, 240, 0.8)',
+                  border: `1px solid ${isMod ? 'rgba(244, 63, 94, 0.35)' : 'rgba(226, 232, 240, 0.8)'}`,
                   boxShadow: '0 10px 30px -10px rgba(30, 41, 59, 0.04), 0 1px 3px rgba(30, 41, 59, 0.02)',
                   transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
                   position: 'relative',
@@ -486,20 +508,20 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'translateY(0)';
                   e.currentTarget.style.boxShadow = '0 10px 30px -10px rgba(30, 41, 59, 0.04), 0 1px 3px rgba(30, 41, 59, 0.02)';
-                  e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.8)';
+                  e.currentTarget.style.borderColor = isMod ? 'rgba(244, 63, 94, 0.35)' : 'rgba(226, 232, 240, 0.8)';
                 }}
                 >
                   {/* Category Badge */}
                   <div style={{ 
                     position: 'absolute', top: '24px', right: '24px',
                     padding: '5px 12px', borderRadius: '30px', fontSize: '0.65rem', fontWeight: '800',
-                    background: isStory ? '#fdf2f8' : (isComment ? '#ecfdf5' : '#eef2ff'),
-                    color: isStory ? '#db2777' : (isComment ? '#059669' : '#4f46e5'),
-                    border: `1px solid ${isStory ? '#fbcfe8' : (isComment ? '#a7f3d0' : '#c7d2fe')}`,
+                    background: isMod ? '#fff1f2' : isStory ? '#fdf2f8' : (isComment ? '#ecfdf5' : '#eef2ff'),
+                    color: isMod ? '#e11d48' : isStory ? '#db2777' : (isComment ? '#059669' : '#4f46e5'),
+                    border: `1px solid ${isMod ? '#fecdd3' : isStory ? '#fbcfe8' : (isComment ? '#a7f3d0' : '#c7d2fe')}`,
                     textTransform: 'uppercase',
                     letterSpacing: '0.05em'
                   }}>
-                    {isStory ? 'Story' : (isComment ? 'Comment' : 'DM')}
+                    {isMod ? 'AI Shield' : isStory ? 'Story' : (isComment ? 'Comment' : 'DM')}
                   </div>
 
                   {campaign.isUniversal && (
@@ -548,7 +570,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                   {/* Stats Board */}
                   <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', padding: '12px 16px', background: 'rgba(248, 250, 252, 0.7)', borderRadius: '18px', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <div style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>DMs Sent</div>
+                      <div style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{isMod ? 'Hidden' : 'DMs Sent'}</div>
                       <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)' }}>{campaign.dmsSent || 0}</div>
                     </div>
                     <div style={{ width: '1px', background: 'var(--border-subtle)' }}></div>
@@ -600,7 +622,14 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                       </span>
                     </button>
                     <button 
-                      onClick={() => { setEditingCampaign(campaign); setEditForm({ name: campaign.name || '', trigger: campaign.trigger || '', response: campaign.response || '', linkUrl: campaign.linkUrl || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].url : ''), buttonText: campaign.buttonText || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].text : ''), isUniversal: campaign.isUniversal || false, triggerSource: campaign.triggerSource || 'dm' }); }} 
+                      onClick={() => {
+                        if (isMod) {
+                          navigate(`/automation-editor/${campaign._id}`);
+                          return;
+                        }
+                        setEditingCampaign(campaign);
+                        setEditForm({ name: campaign.name || '', trigger: campaign.trigger || '', response: campaign.response || '', linkUrl: campaign.linkUrl || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].url : ''), buttonText: campaign.buttonText || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].text : ''), isUniversal: campaign.isUniversal || false, triggerSource: campaign.triggerSource || 'dm' });
+                      }} 
                       style={{ 
                         padding: '10px', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid var(--border-subtle)', 
                         background: 'var(--bg-card)', color: '#3b82f6', cursor: 'pointer', transition: 'all 0.2s',
@@ -717,15 +746,23 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
-            {flows.map((flow) => (
-              <div key={flow._id} style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '24px 20px 20px', border: '1px solid #fce7f3', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', transition: 'all 0.3s', position: 'relative', overflow: 'hidden' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 20px 25px -5px rgba(217,70,239,0.1)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0,0,0,0.02)'; }}>
-                <div style={{ position: 'absolute', top: '24px', right: '20px', padding: '4px 12px', borderRadius: '50px', fontSize: '0.7rem', fontWeight: '800', background: '#fdf4ff', color: '#d946ef', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}><Crown size={12} /> Advanced</div>
+            {flows.map((flow) => {
+              const isModFlow = Array.isArray(flow.nodes) && flow.nodes.some(n =>
+                (n?.type === 'condition' && (n?.data?.conditionType === 'ai_sentiment_moderation' || String(n?.data?.condition || '').toLowerCase().includes('negative'))) ||
+                (n?.type === 'action' && (n?.data?.action === 'hide_comment' || n?.data?.action === 'delete_comment'))
+              );
+              return (
+              <div key={flow._id} style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '24px 20px 20px', border: isModFlow ? '1px solid #fecdd3' : '1px solid #fce7f3', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', transition: 'all 0.3s', position: 'relative', overflow: 'hidden' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 20px 25px -5px rgba(217,70,239,0.1)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0,0,0,0.02)'; }}>
+                <div style={{ position: 'absolute', top: '24px', right: '20px', padding: '4px 12px', borderRadius: '50px', fontSize: '0.7rem', fontWeight: '800', background: isModFlow ? '#fff1f2' : '#fdf4ff', color: isModFlow ? '#e11d48' : '#d946ef', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  {isModFlow ? <><ShieldAlert size={12} /> AI Shield</> : <><Crown size={12} /> Advanced</>}
+                </div>
                 <h4 style={{ fontSize: '1.2rem', fontWeight: '800', color: '#1e1b4b', marginBottom: '8px', paddingRight: '100px' }}>{flow.name || 'Untitled Flow'}</h4>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}><MessageCircle size={16} /><span>Keyword: <strong style={{ color: '#1e1b4b' }}>{flow.triggerKeyword || 'None'}</strong></span></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}><MessageCircle size={16} /><span>Trigger: <strong style={{ color: '#1e1b4b' }}>{flow.triggerKeyword === '*' ? 'All Comments' : (flow.triggerKeyword || 'None')}</strong></span></div>
                 <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', padding: '16px', background: 'var(--bg-dark)', borderRadius: '16px' }}><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Nodes</div><div style={{ fontSize: '1.2rem', fontWeight: '800', color: '#1e1b4b' }}>{flow.nodes ? flow.nodes.length : 0}</div></div><div style={{ width: '1px', background: '#e9d5ff' }}></div><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Status</div><div style={{ fontSize: '0.9rem', fontWeight: '800', color: flow.status === 'Active' ? '#10b981' : '#a855f7', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: flow.status === 'Active' ? '#10b981' : '#a855f7' }}></div>{flow.status || 'Active'}</div></div></div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><button onClick={() => navigate(`/flow-builder/${flow._id}`)} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', background: 'linear-gradient(135deg, #d946ef 0%, #a855f7 100%)', color: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>Edit Flow</button><button onClick={(e) => deleteFlow(flow._id, e)} style={{ padding: '10px', borderRadius: '12px', border: '1px solid #fee2e2', background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer' }}><Trash2 size={18} /></button></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><button onClick={() => navigate(`/flow-builder/${flow._id}`)} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', background: isModFlow ? 'linear-gradient(135deg, #e11d48 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #d946ef 0%, #a855f7 100%)', color: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>Edit Flow</button><button onClick={(e) => deleteFlow(flow._id, e)} style={{ padding: '10px', borderRadius: '12px', border: '1px solid #fee2e2', background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer' }}><Trash2 size={18} /></button></div>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -813,7 +850,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                           <span style={{ fontWeight: '600', color: 'var(--text-muted)' }}>Recipient:</span> {log.chatId}
                         </div>
                         <div style={{ fontSize: '0.9rem' }}>
-                          <span style={{ fontWeight: '600', color: 'var(--text-muted)' }}>AI Sent:</span> "{log.text}"
+                          <span style={{ fontWeight: '600', color: 'var(--text-muted)' }}>{selectedCampaign?.isCommentModeration || log.type === 'moderated' ? 'Hidden Comment:' : 'AI Sent:'}</span> "{log.text}"
                         </div>
                         {log.linkUrl && (
                           <div style={{ marginTop: '8px', fontSize: '0.8rem', color: '#3b82f6', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -1057,6 +1094,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
 
 
 
+      <ModerationShieldModal isOpen={showModerationModal} onClose={() => setShowModerationModal(false)} />
     </div>
   );
 }

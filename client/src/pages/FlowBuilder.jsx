@@ -11,13 +11,14 @@ import {
   Position
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Save, Play, ArrowLeft, MessageSquare, Zap, Activity, Trash2, Plus, Info, Sparkles, Instagram, Link as LinkIcon, HelpCircle } from 'lucide-react';
+import { Save, Play, ArrowLeft, MessageSquare, Zap, Activity, Trash2, Plus, Info, Sparkles, Instagram, Link as LinkIcon, HelpCircle, ShieldAlert, ShieldCheck, EyeOff, UserCheck } from 'lucide-react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import { useNotification } from '../App';
 import { useAuth } from '../context/AuthContext';
 import { Crown } from 'lucide-react';
 import { getTemplateData } from '../utils/flowTemplates';
+import ModerationShieldModal from '../components/ModerationShieldModal';
 
 
 const MessageNode = ({ data }) => (
@@ -55,6 +56,20 @@ const MessageNode = ({ data }) => (
               </div>
             );
           })}
+        </div>
+      )}
+
+      {data.isFollowGatePrompt && (
+        <div style={{ margin: '0 12px 12px', padding: '10px', border: '1px solid #a7f3d0', borderRadius: '8px', background: '#ecfdf5', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ fontSize: '10px', fontWeight: '800', color: '#047857', textTransform: 'uppercase' }}>Auto Follow-Gate Buttons</div>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <span style={{ flex: 1, fontSize: '11px', fontWeight: '700', background: 'white', color: '#2563eb', border: '1px solid #bfdbfe', padding: '5px 8px', borderRadius: '6px', textAlign: 'center' }}>
+              View Profile ↗
+            </span>
+            <span style={{ flex: 1, fontSize: '11px', fontWeight: '700', background: 'white', color: '#059669', border: '1px solid #a7f3d0', padding: '5px 8px', borderRadius: '6px', textAlign: 'center' }}>
+              I've Followed! ✅
+            </span>
+          </div>
         </div>
       )}
 
@@ -167,22 +182,160 @@ const TriggerNode = ({ data }) => (
   </div>
 );
 
-const ConditionNode = ({ data }) => (
-  <div style={{ 
-    padding: '12px', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid #ec4899', minWidth: '180px'
-  }}>
-    <Handle type="target" position={Position.Top} style={{ background: '#ec4899' }} />
-    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
-      <Activity size={14} color="#ec4899" />
-      <span style={{ fontSize: '12px', fontWeight: '800' }}>Wait / Condition</span>
+const ConditionNode = ({ data }) => {
+  const isModeration =
+    data.conditionType === 'ai_sentiment_moderation' ||
+    data.useAiFilter !== undefined ||
+    String(data.condition || '').toLowerCase().includes('negative') ||
+    String(data.condition || '').toLowerCase().includes('spam');
+
+  if (isModeration) {
+    const categories = Array.isArray(data.filterCategories) && data.filterCategories.length > 0
+      ? data.filterCategories
+      : ['negative', 'toxic', 'spam', 'links'];
+
+    return (
+      <div style={{
+        padding: 0, background: 'var(--bg-card)', borderRadius: '14px', border: '2px solid #8b5cf6', width: '290px',
+        boxShadow: '0 8px 20px rgba(139, 92, 246, 0.14)', overflow: 'visible', position: 'relative'
+      }}>
+        <Handle type="target" position={Position.Left} style={{ background: '#8b5cf6', width: '10px', height: '10px', marginLeft: '-5px' }} />
+        <div style={{ background: 'linear-gradient(135deg, #f5f3ff 0%, #fff1f2 100%)', padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTopLeftRadius: '12px', borderTopRightRadius: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #ef4444 0%, #7c3aed 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+              <ShieldAlert size={14} />
+            </div>
+            <span style={{ fontSize: '12px', fontWeight: '800', color: '#4c1d95' }}>AI Sentiment & Spam Filter</span>
+          </div>
+          <span style={{ fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', background: '#ede9fe', color: '#6d28d9', textTransform: 'uppercase' }}>
+            {data.sensitivity || 'balanced'}
+          </span>
+        </div>
+
+        <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {categories.map((cat) => (
+              <span key={cat} style={{ fontSize: '10px', fontWeight: '700', padding: '2px 8px', borderRadius: '999px', background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca', textTransform: 'capitalize' }}>
+                {cat}
+              </span>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px', borderTop: '1px dashed var(--border-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', position: 'relative' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: '#dc2626' }}>Toxic / Spam Detected →</span>
+              <Handle type="source" position={Position.Right} id="true" style={{ background: '#ef4444', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', position: 'relative' }}>
+              <span style={{ fontSize: '11px', fontWeight: '600', color: '#059669' }}>Safe Comment →</span>
+              <Handle type="source" position={Position.Right} id="false" style={{ background: '#10b981', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const isFollowGate =
+    data.conditionType === 'is_follower' ||
+    data.requireFollowGate === true ||
+    String(data.condition || '').toLowerCase().includes('follow');
+
+  if (isFollowGate) {
+    return (
+      <div style={{
+        padding: 0, background: 'var(--bg-card)', borderRadius: '14px', border: '2px solid #10b981', width: '275px',
+        boxShadow: '0 8px 20px rgba(16, 185, 129, 0.14)', overflow: 'visible', position: 'relative'
+      }}>
+        <Handle type="target" position={Position.Left} style={{ background: '#10b981', width: '10px', height: '10px', marginLeft: '-5px' }} />
+        <div style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #eff6ff 100%)', padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTopLeftRadius: '12px', borderTopRightRadius: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ width: '26px', height: '26px', borderRadius: '8px', background: 'linear-gradient(135deg, #10b981 0%, #0ea5e9 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+              <UserCheck size={14} />
+            </div>
+            <span style={{ fontSize: '12px', fontWeight: '800', color: '#065f46' }}>Follow Status Check</span>
+          </div>
+          <span style={{ fontSize: '10px', fontWeight: '800', padding: '2px 7px', borderRadius: '999px', background: '#d1fae5', color: '#047857' }}>
+            AUTO API
+          </span>
+        </div>
+        <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600' }}>
+            Verify if user follows your profile before sending freebie link
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px', borderTop: '1px dashed var(--border-subtle)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', position: 'relative' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: '#059669' }}>Following (True) →</span>
+              <Handle type="source" position={Position.Right} id="true" style={{ background: '#10b981', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px', position: 'relative' }}>
+              <span style={{ fontSize: '11px', fontWeight: '700', color: '#d97706' }}>Not Following (False) →</span>
+              <Handle type="source" position={Position.Right} id="false" style={{ background: '#f59e0b', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{
+      padding: '12px', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid #ec4899', minWidth: '180px'
+    }}>
+      <Handle type="target" position={Position.Top} style={{ background: '#ec4899' }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+        <Activity size={14} color="#ec4899" />
+        <span style={{ fontSize: '12px', fontWeight: '800' }}>Wait / Condition</span>
+      </div>
+      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+        <span style={{ color: '#ec4899', fontWeight: 'bold' }}>{data.condition || 'Condition Check'}</span>
+      </div>
+      <Handle type="source" position={Position.Bottom} id="true" style={{ background: '#10b981', left: '30%' }} />
+      <Handle type="source" position={Position.Bottom} id="false" style={{ background: '#ef4444', left: '70%' }} />
     </div>
-    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-      <span style={{ color: '#ec4899', fontWeight: 'bold' }}>{data.condition || 'Condition Check'}</span>
+  );
+};
+
+const ActionNode = ({ data }) => {
+  const act = data.action || 'hide_comment';
+  const isDelete = act === 'delete_comment';
+  const isHide = act === 'hide_comment';
+
+  return (
+    <div style={{
+      padding: 0, background: 'var(--bg-card)', borderRadius: '14px', border: `2px solid ${isDelete ? '#ef4444' : '#f43f5e'}`, width: '250px',
+      boxShadow: '0 8px 20px rgba(244, 63, 94, 0.12)', overflow: 'visible', position: 'relative'
+    }}>
+      <Handle type="target" position={Position.Left} style={{ background: '#f43f5e', width: '10px', height: '10px', marginLeft: '-5px' }} />
+      <div style={{ background: isDelete ? '#fef2f2' : '#fff1f2', padding: '12px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: '8px', borderTopLeftRadius: '12px', borderTopRightRadius: '12px' }}>
+        <div style={{ width: '26px', height: '26px', borderRadius: '8px', background: isDelete ? '#dc2626' : '#e11d48', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>
+          {isDelete ? <Trash2 size={14} /> : isHide ? <EyeOff size={14} /> : <ShieldCheck size={14} />}
+        </div>
+        <span style={{ fontSize: '12px', fontWeight: '800', color: '#881337' }}>
+          {isDelete ? 'Delete Comment' : isHide ? (data.title || 'Hide Comment Shield') : (data.title || 'System Action')}
+        </span>
+      </div>
+      <div style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-main)' }}>
+          {isDelete ? 'Permanently delete flagged comment' : isHide ? 'Hide comment on Instagram / Facebook instantly' : `Tag contact: ${data.tagValue || 'Lead'}`}
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+          {data.tagSpammer !== false && (isHide || isDelete) && (
+            <span style={{ fontSize: '10px', fontWeight: '700', background: '#fef2f2', color: '#b91c1c', padding: '2px 8px', borderRadius: '999px' }}>
+              Tag: {data.tagValue || 'Spam / Negative'}
+            </span>
+          )}
+          {data.muteOffender && (
+            <span style={{ fontSize: '10px', fontWeight: '700', background: '#fef3c7', color: '#b45309', padding: '2px 8px', borderRadius: '999px' }}>
+              Auto-Mute DMs
+            </span>
+          )}
+        </div>
+      </div>
+      <Handle type="source" position={Position.Right} style={{ background: '#94a3b8', width: '8px', height: '8px', right: '-4px' }} />
     </div>
-    <Handle type="source" position={Position.Bottom} id="true" style={{ background: '#10b981', left: '30%' }} />
-    <Handle type="source" position={Position.Bottom} id="false" style={{ background: '#ef4444', left: '70%' }} />
-  </div>
-);
+  );
+};
 
 const AiNode = ({ data }) => (
   <div style={{ 
@@ -221,6 +374,7 @@ const nodeTypes = {
   message: MessageNode,
   trigger: TriggerNode,
   condition: ConditionNode,
+  action: ActionNode,
   ai: AiNode,
 };
 
@@ -275,6 +429,33 @@ export default function FlowBuilder() {
   const [selectedNode, setSelectedNode] = useState(null);
   const [rfInstance, setRfInstance] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [showModerationModal, setShowModerationModal] = useState(false);
+  const [testCommentInput, setTestCommentInput] = useState('');
+  const [testCommentResult, setTestCommentResult] = useState(null);
+  const [testingComment, setTestingComment] = useState(false);
+
+  const handleTestModerationNode = async () => {
+    if (!testCommentInput.trim() || !selectedNode) return;
+    setTestingComment(true);
+    try {
+      const token = localStorage.getItem('insta_agent_token');
+      const res = await fetch(`${API_BASE_URL}/api/moderation/test`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ text: testCommentInput.trim(), config: selectedNode.data || {} })
+      });
+      const data = await res.json();
+      if (res.ok && data.result) {
+        setTestCommentResult(data.result);
+      } else {
+        notify(data.error || 'Filter test failed', 'error');
+      }
+    } catch {
+      notify('Network error while testing filter', 'error');
+    } finally {
+      setTestingComment(false);
+    }
+  };
 
   const handleGenerateAI = async (type) => {
     const promptText = window.prompt(`What should the AI write for ${type}?`);
@@ -364,12 +545,12 @@ export default function FlowBuilder() {
       });
       if (res.ok) {
         const saved = await res.json();
-        const hasUnsetUrlBtn = nodes.some(n =>
+        const unsetBtnNode = nodes.find(n =>
           (n.data?.buttons || []).some(b => b.type === 'url' && (!b.url || !b.url.trim() || /^https?:\/\/?$/i.test(b.url.trim())))
         );
         notify(
-          hasUnsetUrlBtn
-            ? "Flow published! Tip: click Send Message #2 to add your link URL to the button."
+          unsetBtnNode
+            ? `Flow published! Tip: click "${unsetBtnNode.data?.title || 'Send Message'}" to add your link URL to the button.`
             : "Flow published successfully!",
           "success"
         );
@@ -404,13 +585,16 @@ export default function FlowBuilder() {
       id: Math.random().toString(36).substr(2, 9),
       type,
       position,
-      data: { text: type === 'message' ? 'New Message...' : type === 'condition' ? 'Condition Check' : 'User comments', keyword: '' },
+      data: type === 'action'
+        ? { title: 'Hide Comment Shield', action: 'hide_comment', tagSpammer: true, tagValue: 'Spam / Negative', muteOffender: false }
+        : { text: type === 'message' ? 'New Message...' : type === 'condition' ? 'Condition Check' : 'User comments', keyword: '' },
     };
     setNodes((nds) => nds.concat(newNode));
   };
 
   const onNodeClick = useCallback((event, node) => {
     setSelectedNode(node);
+    setTestCommentResult(null);
   }, []);
 
   const onPaneClick = useCallback(() => {
@@ -467,6 +651,14 @@ export default function FlowBuilder() {
             <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></div>
             Live Support
           </div>
+          {nodes.some(n => n.type === 'condition' && (n.data?.conditionType === 'ai_sentiment_moderation' || n.data?.action === 'hide_comment')) || nodes.some(n => n.type === 'action' && (n.data?.action === 'hide_comment' || n.data?.action === 'delete_comment')) ? (
+            <button
+              onClick={() => setShowModerationModal(true)}
+              style={{ background: '#fff1f2', color: '#e11d48', border: '1px solid #fecdd3', padding: '8px 14px', borderRadius: '8px', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <ShieldAlert size={14} /> Shield Logs
+            </button>
+          ) : null}
           <button style={{ background: 'var(--sidebar-bg)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)', padding: '8px 16px', borderRadius: '8px', fontWeight: '600', fontSize: '13px', cursor: 'pointer' }}>
             Preview
           </button>
@@ -712,14 +904,290 @@ export default function FlowBuilder() {
                 </>
               )}
 
-              {selectedNode.type === 'condition' && (
-                <div className="input-group">
-                  <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Condition Check</label>
-                  <StableInput 
-                    value={selectedNode.data.condition || ''}
-                    onChange={(val) => updateNodeData('condition', val)}
-                    placeholder="e.g. Is Follower"
-                  />
+              {selectedNode.type === 'condition' && (() => {
+                const condTextLower = String(selectedNode.data.condition || '').toLowerCase();
+                const effectiveCondType =
+                  selectedNode.data.conditionType ||
+                  ((condTextLower.includes('negative') || condTextLower.includes('spam') || condTextLower.includes('sentiment'))
+                    ? 'ai_sentiment_moderation'
+                    : (selectedNode.data.requireFollowGate || condTextLower.includes('follow'))
+                      ? 'is_follower'
+                      : 'generic');
+
+                return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div className="input-group">
+                    <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Condition Type</label>
+                    <select
+                      value={effectiveCondType}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === 'ai_sentiment_moderation') {
+                          const patch = {
+                            ...selectedNode.data,
+                            conditionType: 'ai_sentiment_moderation',
+                            condition: 'AI Sentiment + Spam Filter',
+                            sensitivity: selectedNode.data.sensitivity || 'balanced',
+                            filterCategories: selectedNode.data.filterCategories || ['negative', 'toxic', 'spam', 'links'],
+                            blockedKeywords: selectedNode.data.blockedKeywords ?? 'fake, scam, fraud, spam, phishing, bot, trash, worst',
+                            allowKeywords: selectedNode.data.allowKeywords ?? 'love, fire, sick edit, price, info, link',
+                            useAiFilter: selectedNode.data.useAiFilter !== false
+                          };
+                          setNodes(nds => nds.map(n => n.id === selectedNode.id ? { ...n, data: patch } : n));
+                          setSelectedNode(prev => ({ ...prev, data: patch }));
+                        } else if (val === 'is_follower') {
+                          const patch = {
+                            ...selectedNode.data,
+                            conditionType: 'is_follower',
+                            condition: 'Is Follower',
+                            requireFollowGate: true,
+                            profileButtonText: selectedNode.data.profileButtonText || 'View Profile',
+                            recheckButtonText: selectedNode.data.recheckButtonText || "I've Followed! ✅",
+                            retryMessage: selectedNode.data.retryMessage || "It looks like you haven't followed yet! Please tap View Profile to follow first, then tap Try Again below. 😊"
+                          };
+                          setNodes(nds => nds.map(n => n.id === selectedNode.id ? { ...n, data: patch } : n));
+                          setSelectedNode(prev => ({ ...prev, data: patch }));
+                        } else {
+                          updateNodeData('conditionType', 'generic');
+                        }
+                      }}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px', fontWeight: '600', outline: 'none' }}
+                    >
+                      <option value="is_follower">✅ Verify Profile Follow Status (Follow Gate)</option>
+                      <option value="ai_sentiment_moderation">🛡️ AI Sentiment & Spam Filter</option>
+                      <option value="generic">Generic Condition Check</option>
+                    </select>
+                  </div>
+
+                  {effectiveCondType === 'is_follower' ? (
+                    <>
+                      <div style={{ padding: '12px', borderRadius: '10px', background: '#ecfdf5', border: '1px solid #a7f3d0', fontSize: '11px', color: '#065f46', lineHeight: '1.5' }}>
+                        <strong>Automatic Follow Verification:</strong> Checks Instagram Graph API (<code>is_user_follow_business</code>). Non-followers receive <strong>View Profile</strong> + <strong>Verify</strong> buttons and auto-unlock the freebie as soon as they follow.
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Profile Button Text</label>
+                        <StableInput
+                          value={selectedNode.data.profileButtonText ?? 'View Profile'}
+                          onChange={(val) => updateNodeData('profileButtonText', val)}
+                          placeholder="View Profile"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Verify Follow Button Text</label>
+                        <StableInput
+                          value={selectedNode.data.recheckButtonText ?? "I've Followed! ✅"}
+                          onChange={(val) => updateNodeData('recheckButtonText', val)}
+                          placeholder="I've Followed! ✅"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Custom Profile URL (Optional)</label>
+                        <StableInput
+                          value={selectedNode.data.profileUrl ?? ''}
+                          onChange={(val) => updateNodeData('profileUrl', val)}
+                          placeholder="Defaults to your connected IG/FB page"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Retry Prompt if Still Not Following</label>
+                        <StableInput
+                          value={selectedNode.data.retryMessage ?? ''}
+                          onChange={(val) => updateNodeData('retryMessage', val)}
+                          placeholder="It looks like you haven't followed yet!..."
+                          isTextArea={true}
+                        />
+                      </div>
+                    </>
+                  ) : effectiveCondType === 'ai_sentiment_moderation' ? (
+                    <>
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Filter Sensitivity</label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}>
+                          {['lenient', 'balanced', 'strict'].map((lvl) => {
+                            const active = (selectedNode.data.sensitivity || 'balanced') === lvl;
+                            return (
+                              <button
+                                key={lvl}
+                                type="button"
+                                onClick={() => updateNodeData('sensitivity', lvl)}
+                                style={{
+                                  padding: '8px 6px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', textTransform: 'capitalize', cursor: 'pointer',
+                                  border: `1.5px solid ${active ? '#7c3aed' : 'var(--border-subtle)'}`,
+                                  background: active ? '#f5f3ff' : 'var(--bg-card)',
+                                  color: active ? '#6d28d9' : 'var(--text-muted)'
+                                }}
+                              >
+                                {lvl}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Hide Categories</label>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                          {[
+                            { id: 'negative', label: 'Negative' },
+                            { id: 'toxic', label: 'Toxic / Hate' },
+                            { id: 'spam', label: 'Spam Promos' },
+                            { id: 'links', label: 'Promo Links' }
+                          ].map((cat) => {
+                            const list = Array.isArray(selectedNode.data.filterCategories) ? selectedNode.data.filterCategories : ['negative', 'toxic', 'spam', 'links'];
+                            const enabled = list.includes(cat.id);
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() => {
+                                  const next = enabled ? list.filter(x => x !== cat.id) : [...list, cat.id];
+                                  updateNodeData('filterCategories', next);
+                                }}
+                                style={{
+                                  padding: '7px 10px', borderRadius: '8px', fontSize: '11px', fontWeight: '700', cursor: 'pointer', textAlign: 'left',
+                                  border: `1px solid ${enabled ? '#fecaca' : 'var(--border-subtle)'}`,
+                                  background: enabled ? '#fef2f2' : 'var(--sidebar-bg)',
+                                  color: enabled ? '#dc2626' : 'var(--text-muted)'
+                                }}
+                              >
+                                {enabled ? '✓ ' : '+ '}{cat.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', background: '#faf5ff', border: '1px solid #e9d5ff' }}>
+                        <div>
+                          <div style={{ fontSize: '12px', fontWeight: '700', color: '#6b21a8' }}>AI Semantic Classifier</div>
+                          <div style={{ fontSize: '10px', color: '#7e22ce' }}>Analyze context beyond exact words</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={selectedNode.data.useAiFilter !== false}
+                          onChange={(e) => updateNodeData('useAiFilter', e.target.checked)}
+                          style={{ width: '16px', height: '16px', accentColor: '#7c3aed', cursor: 'pointer' }}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Blocked Keywords (Comma separated)</label>
+                        <StableInput
+                          value={selectedNode.data.blockedKeywords ?? ''}
+                          onChange={(val) => updateNodeData('blockedKeywords', val)}
+                          placeholder="fake, scam, fraud, phishing, spam"
+                          isTextArea={true}
+                        />
+                      </div>
+
+                      <div>
+                        <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>Safe Allowlist Phrases (Never Hide)</label>
+                        <StableInput
+                          value={selectedNode.data.allowKeywords ?? ''}
+                          onChange={(val) => updateNodeData('allowKeywords', val)}
+                          placeholder="sick edit, love, fire, price, info"
+                        />
+                      </div>
+
+                      {/* Inline Live Filter Simulator */}
+                      <div style={{ padding: '12px', borderRadius: '10px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <div style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <Sparkles size={13} color="#7c3aed" /> Test Filter Live
+                        </div>
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input
+                            type="text"
+                            value={testCommentInput}
+                            onChange={(e) => setTestCommentInput(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleTestModerationNode()}
+                            placeholder="Try: total scam bit.ly/x"
+                            style={{ flex: 1, padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '11px', outline: 'none' }}
+                          />
+                          <button
+                            type="button"
+                            disabled={testingComment || !testCommentInput.trim()}
+                            onClick={handleTestModerationNode}
+                            style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#7c3aed', color: 'white', fontSize: '11px', fontWeight: '700', cursor: 'pointer' }}
+                          >
+                            {testingComment ? '...' : 'Test'}
+                          </button>
+                        </div>
+                        {testCommentResult && (
+                          <div style={{ padding: '8px 10px', borderRadius: '8px', fontSize: '11px', background: testCommentResult.shouldHide ? '#fef2f2' : '#ecfdf5', color: testCommentResult.shouldHide ? '#991b1b' : '#065f46', border: `1px solid ${testCommentResult.shouldHide ? '#fecaca' : '#a7f3d0'}` }}>
+                            <strong>{testCommentResult.shouldHide ? 'HIDDEN' : 'ALLOWED'}</strong> ({testCommentResult.category}): {testCommentResult.reason}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="input-group">
+                      <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Condition Check</label>
+                      <StableInput
+                        value={selectedNode.data.condition || ''}
+                        onChange={(val) => updateNodeData('condition', val)}
+                        placeholder="e.g. Is Follower"
+                      />
+                    </div>
+                  )}
+                </div>
+                );
+              })()}
+
+              {selectedNode.type === 'action' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Moderation Action</label>
+                    <select
+                      value={selectedNode.data.action || 'hide_comment'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        updateNodeData('action', val);
+                        updateNodeData('title', val === 'delete_comment' ? 'Delete Comment' : val === 'hide_comment' ? 'Hide Comment Shield' : 'Tag Contact');
+                      }}
+                      style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '12px', fontWeight: '600', outline: 'none' }}
+                    >
+                      <option value="hide_comment">👁️‍🗨️ Hide Comment on Post/Reel (Recommended)</option>
+                      <option value="delete_comment">🗑️ Delete Comment Permanently</option>
+                      <option value="set_tag">🏷️ Add CRM Tag Only</option>
+                    </select>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)' }}>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-main)' }}>Tag Offender in CRM</div>
+                      <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Automatically label commenter in Contacts</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={selectedNode.data.tagSpammer !== false}
+                      onChange={(e) => updateNodeData('tagSpammer', e.target.checked)}
+                      style={{ width: '16px', height: '16px', accentColor: '#e11d48', cursor: 'pointer' }}
+                    />
+                  </div>
+
+                  {selectedNode.data.tagSpammer !== false && (
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', display: 'block', marginBottom: '6px', textTransform: 'uppercase' }}>CRM Tag Label</label>
+                      <StableInput
+                        value={selectedNode.data.tagValue || 'Spam / Negative'}
+                        onChange={(val) => updateNodeData('tagValue', val)}
+                        placeholder="Spam / Negative"
+                      />
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 12px', borderRadius: '8px', background: '#fff7ed', border: '1px solid #fed7aa' }}>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: '700', color: '#9a3412' }}>Mute Auto-DMs for Spammers</div>
+                      <div style={{ fontSize: '10px', color: '#c2410c' }}>Stop bot from DMing blocked users</div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selectedNode.data.muteOffender)}
+                      onChange={(e) => updateNodeData('muteOffender', e.target.checked)}
+                      style={{ width: '16px', height: '16px', accentColor: '#ea580c', cursor: 'pointer' }}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -788,11 +1256,19 @@ export default function FlowBuilder() {
               <button onClick={() => addNode('ai')} style={{ border: 'none', background: '#f3e8ff', color: '#a855f7', padding: '8px 16px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Sparkles size={14} /> Smart Reply
               </button>
+              <button onClick={() => addNode('action')} style={{ border: 'none', background: '#fff1f2', color: '#e11d48', padding: '8px 16px', borderRadius: '20px', fontSize: '12px', fontWeight: '600', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ShieldAlert size={14} /> Action
+              </button>
             </div>
           )}
         </div>
       </div>
     </div>
+    <ModerationShieldModal
+      isOpen={showModerationModal}
+      onClose={() => setShowModerationModal(false)}
+      testConfig={nodes.find(n => n.type === 'condition' && n.data?.conditionType === 'ai_sentiment_moderation')?.data || null}
+    />
     </div>
   );
 }

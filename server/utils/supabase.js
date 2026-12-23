@@ -316,7 +316,81 @@ function convertIncoming(doc, tableName) {
           newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_TRIG_COND__'.length);
         }
       }
+      if (newDoc.response && newDoc.response.includes('__COL_EMAIL__:')) {
+        const startIdx = newDoc.response.indexOf('__COL_EMAIL__:');
+        const endIdx = newDoc.response.indexOf('__END_COL_EMAIL__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          newDoc.collectEmail = newDoc.response.slice(startIdx + '__COL_EMAIL__:'.length, endIdx) === 'true';
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_COL_EMAIL__'.length);
+        }
+      }
+      if (newDoc.response && newDoc.response.includes('__CRM_TAG__:')) {
+        const startIdx = newDoc.response.indexOf('__CRM_TAG__:');
+        const endIdx = newDoc.response.indexOf('__END_CRM_TAG__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          newDoc.crmTag = newDoc.response.slice(startIdx + '__CRM_TAG__:'.length, endIdx);
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_CRM_TAG__'.length);
+        }
+      }
+      if (newDoc.response && newDoc.response.includes('__EMAIL_RESP__:')) {
+        const startIdx = newDoc.response.indexOf('__EMAIL_RESP__:');
+        const endIdx = newDoc.response.indexOf('__END_EMAIL_RESP__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          newDoc.emailSuccessResponse = newDoc.response.slice(startIdx + '__EMAIL_RESP__:'.length, endIdx);
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_EMAIL_RESP__'.length);
+        }
+      }
+      if (newDoc.response && newDoc.response.includes('__CRM_HOOK__:')) {
+        const startIdx = newDoc.response.indexOf('__CRM_HOOK__:');
+        const endIdx = newDoc.response.indexOf('__END_CRM_HOOK__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          newDoc.crmWebhookUrl = newDoc.response.slice(startIdx + '__CRM_HOOK__:'.length, endIdx);
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_CRM_HOOK__'.length);
+        }
+      }
+      if (newDoc.response && newDoc.response.includes('__IS_MOD__:')) {
+        const startIdx = newDoc.response.indexOf('__IS_MOD__:');
+        const endIdx = newDoc.response.indexOf('__END_IS_MOD__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          newDoc.isCommentModeration = newDoc.response.slice(startIdx + '__IS_MOD__:'.length, endIdx) === 'true';
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_IS_MOD__'.length);
+        }
+      }
+      if (newDoc.response && newDoc.response.includes('__MOD_CFG__:')) {
+        const startIdx = newDoc.response.indexOf('__MOD_CFG__:');
+        const endIdx = newDoc.response.indexOf('__END_MOD_CFG__');
+        if (startIdx !== -1 && endIdx !== -1) {
+          const cfgRaw = newDoc.response.slice(startIdx + '__MOD_CFG__:'.length, endIdx);
+          try {
+            newDoc.moderationConfig = JSON.parse(cfgRaw);
+          } catch {
+            newDoc.moderationConfig = null;
+          }
+          newDoc.response = newDoc.response.slice(0, startIdx) + newDoc.response.slice(endIdx + '__END_MOD_CFG__'.length);
+        }
+      }
     }
+
+  if (tableName === 'messages') {
+    if (typeof newDoc.videoUrl === 'string' && newDoc.videoUrl.startsWith('__MOD_META__:')) {
+      try {
+        newDoc.moderation = JSON.parse(newDoc.videoUrl.slice('__MOD_META__:'.length));
+      } catch {
+        newDoc.moderation = null;
+      }
+      newDoc.videoUrl = '';
+    }
+  }
+
+  if (tableName === 'contacts') {
+    newDoc.tags = Array.isArray(newDoc.tags) ? newDoc.tags : [];
+    if (!newDoc.email && typeof newDoc.notes === 'string') {
+      const emailMatch = newDoc.notes.match(/(?:^|\n)Email:\s*([^\s\n]+@[^\s\n]+)/i);
+      if (emailMatch) {
+        newDoc.email = emailMatch[1].trim();
+      }
+    }
+  }
   if (tableName === 'captions' || tableName === 'scheduled_posts') {
     if (newDoc.user_id) {
       newDoc.userId = newDoc.user_id;
@@ -431,17 +505,17 @@ function convertOutgoing(doc, tableName) {
     if (newDoc.isAI !== undefined && newDoc.isAI !== null) {
       newDoc.response = `__IS_AI__:${newDoc.isAI}__END_IS_AI__${newDoc.response || ''}`;
     }
-    if (newDoc.name && newDoc.response) {
-      newDoc.response = `__CAMP_NAME__:${newDoc.name}__END_CAMP_NAME__${newDoc.response}`;
+    if (newDoc.name) {
+      newDoc.response = `__CAMP_NAME__:${newDoc.name}__END_CAMP_NAME__${newDoc.response || ''}`;
     }
-    if (newDoc.triggerType && newDoc.response) {
-      newDoc.response = `__TRIG_TYPE__:${newDoc.triggerType}__END_TRIG_TYPE__${newDoc.response}`;
+    if (newDoc.triggerType) {
+      newDoc.response = `__TRIG_TYPE__:${newDoc.triggerType}__END_TRIG_TYPE__${newDoc.response || ''}`;
     }
-    if (newDoc.triggerSource && newDoc.response) {
-      newDoc.response = `__TRIG_SRC__:${newDoc.triggerSource}__END_TRIG_SRC__${newDoc.response}`;
+    if (newDoc.triggerSource) {
+      newDoc.response = `__TRIG_SRC__:${newDoc.triggerSource}__END_TRIG_SRC__${newDoc.response || ''}`;
     }
-    if (newDoc.platform && newDoc.response) {
-      newDoc.response = `__PLATFORM__:${newDoc.platform}__END_PLATFORM__${newDoc.response}`;
+    if (newDoc.platform) {
+      newDoc.response = `__PLATFORM__:${newDoc.platform}__END_PLATFORM__${newDoc.response || ''}`;
     }
     if (newDoc.triggerOnComments !== undefined && newDoc.triggerOnComments !== null) {
       newDoc.response = `__T_COM__:${newDoc.triggerOnComments}__END_T_COM__${newDoc.response || ''}`;
@@ -461,6 +535,24 @@ function convertOutgoing(doc, tableName) {
     if (newDoc.mediaUrl) {
       newDoc.response = `__MEDIA__:${newDoc.mediaUrl}__END_MEDIA__${newDoc.response || ''}`;
     }
+    if (newDoc.collectEmail !== undefined && newDoc.collectEmail !== null) {
+      newDoc.response = `__COL_EMAIL__:${newDoc.collectEmail}__END_COL_EMAIL__${newDoc.response || ''}`;
+    }
+    if (newDoc.crmTag) {
+      newDoc.response = `__CRM_TAG__:${newDoc.crmTag}__END_CRM_TAG__${newDoc.response || ''}`;
+    }
+    if (newDoc.emailSuccessResponse) {
+      newDoc.response = `__EMAIL_RESP__:${newDoc.emailSuccessResponse}__END_EMAIL_RESP__${newDoc.response || ''}`;
+    }
+    if (newDoc.crmWebhookUrl) {
+      newDoc.response = `__CRM_HOOK__:${newDoc.crmWebhookUrl}__END_CRM_HOOK__${newDoc.response || ''}`;
+    }
+    if (newDoc.isCommentModeration !== undefined && newDoc.isCommentModeration !== null) {
+      newDoc.response = `__IS_MOD__:${newDoc.isCommentModeration}__END_IS_MOD__${newDoc.response || ''}`;
+    }
+    if (newDoc.moderationConfig && typeof newDoc.moderationConfig === 'object') {
+      newDoc.response = `__MOD_CFG__:${JSON.stringify(newDoc.moderationConfig)}__END_MOD_CFG__${newDoc.response || ''}`;
+    }
     delete newDoc.name;
     delete newDoc.isAI;
     delete newDoc.triggerType;
@@ -472,6 +564,54 @@ function convertOutgoing(doc, tableName) {
     delete newDoc.isAnyPost;
     delete newDoc.isUniversal;
     delete newDoc.mediaUrl;
+    delete newDoc.collectEmail;
+    delete newDoc.crmTag;
+    delete newDoc.emailSuccessResponse;
+    delete newDoc.crmWebhookUrl;
+    delete newDoc.isCommentModeration;
+    delete newDoc.moderationConfig;
+  }
+
+  if (tableName === 'messages') {
+    if (newDoc.moderation && typeof newDoc.moderation === 'object') {
+      newDoc.videoUrl = `__MOD_META__:${JSON.stringify(newDoc.moderation)}`;
+      delete newDoc.moderation;
+    }
+    const allowedMessageColumns = [
+      'id', 'userId', 'chatId', 'sender', 'text', 'type', 'platform',
+      'isAI', 'campaignId', 'videoUrl', 'linkUrl', 'timestamp', 'workspaceId'
+    ];
+    for (const key of Object.keys(newDoc)) {
+      if (!allowedMessageColumns.includes(key)) {
+        delete newDoc[key];
+      }
+    }
+  }
+
+  if (tableName === 'contacts') {
+    if (newDoc.email !== undefined) {
+      const cleanEmail = typeof newDoc.email === 'string' ? newDoc.email.trim() : '';
+      const existingNotes = typeof newDoc.notes === 'string' ? newDoc.notes : '';
+      const strippedNotes = existingNotes
+        .replace(/(?:^|\n)Email:\s*[^\s\n]+/gi, '')
+        .trim();
+      if (cleanEmail) {
+        newDoc.notes = strippedNotes ? `Email: ${cleanEmail}\n${strippedNotes}` : `Email: ${cleanEmail}`;
+      } else {
+        newDoc.notes = strippedNotes;
+      }
+      delete newDoc.email;
+    }
+
+    const allowedContactColumns = [
+      'id', 'userId', 'chatId', 'name', 'totalMessages', 'tags', 'notes',
+      'isBotMuted', 'platform', 'pendingCampaignId', 'lastActive', 'workspaceId'
+    ];
+    for (const key of Object.keys(newDoc)) {
+      if (!allowedContactColumns.includes(key)) {
+        delete newDoc[key];
+      }
+    }
   }
   if (tableName === 'captions' || tableName === 'scheduled_posts') {
     if (newDoc.userId) {
@@ -661,6 +801,9 @@ export function createSupabaseModel(tableName, comparePasswordFunc, hashPassword
       finalUpdate = { ...finalUpdate, ...updateData.$set };
       delete finalUpdate.$set;
     }
+
+    const setOnInsertData = updateData.$setOnInsert;
+    delete finalUpdate.$setOnInsert;
     
     if (updateData.$unset) {
       for (const key of Object.keys(updateData.$unset)) {
@@ -677,12 +820,36 @@ export function createSupabaseModel(tableName, comparePasswordFunc, hashPassword
         delete finalUpdate.$inc;
       }
       finalUpdate = { ...convertIncoming(existing, tableName), ...finalUpdate };
+      if (tableName === 'contacts' && (updateData.notes !== undefined || updateData.$set?.notes !== undefined) && updateData.email === undefined && updateData.$set?.email === undefined) {
+        delete finalUpdate.email;
+      }
+    } else {
+      if (setOnInsertData && typeof setOnInsertData === 'object') {
+        finalUpdate = { ...setOnInsertData, ...finalUpdate };
+      }
+      if (updateData.$inc) {
+        for (const [key, val] of Object.entries(updateData.$inc)) {
+          finalUpdate[key] = (finalUpdate[key] || 0) + val;
+        }
+        delete finalUpdate.$inc;
+      }
     }
     const cleanUpdate = convertOutgoing(finalUpdate, tableName);
 
     if (getErr || !existing) {
       if (options.upsert) {
-        const insertData = { ...convertOutgoing(query, tableName), ...cleanUpdate };
+        const plainQueryFields = {};
+        for (const [qk, qv] of Object.entries(query || {})) {
+          if (qk.startsWith('$')) continue;
+          if (qv !== null && typeof qv === 'object' && !(qv instanceof Date) && !Array.isArray(qv)) {
+            if (Array.isArray(qv.$in) && qv.$in.length > 0) {
+              plainQueryFields[qk] = qv.$in[0];
+            }
+            continue;
+          }
+          plainQueryFields[qk] = qv;
+        }
+        const insertData = { ...convertOutgoing(plainQueryFields, tableName), ...cleanUpdate };
         const { data: inserted, error } = await supabase
           .from(tableName)
           .insert(insertData)

@@ -7,8 +7,10 @@ import User from '../../models/User.js';
 import { sendMessageToInstagram, sendPublicComment, checkFollowerStatus } from '../../utils/metaApi.js';
 import { generateAIResponse } from '../../utils/aiHandler.js';
 import { getSharedUserIdsSync, settingsCache, campaignsCache, io, runFlow } from '../../index.js';
+import { handleFlowReply, extractEmailFromText, syncEmailLeadToCrm } from '../../utils/FlowRunner.js';
+import { isModerationFlow, isModerationCampaign, moderateAndLogComment } from '../../utils/commentModeration.js';
 
-export const processAutoReply = async (userId, platform, chatId, text, source = 'dm', commentId = null, passedToken = null, mediaId = null, workspaceId = null) => {
+export const processAutoReply = async (userId, platform, chatId, text, source = 'dm', commentId = null, passedToken = null, mediaId = null, workspaceId = null, senderName = null) => {
   const queryUserId = userId;
   
   text = typeof text === 'string' ? text : '';
@@ -44,8 +46,8 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
   
   let userSettingsQuery = { userId };
   let contactQuery = { userId, chatId };
+  const sharedUids = getSharedUserIdsSync(userId, workspaceId);
   if (workspaceId) {
-    const sharedUids = getSharedUserIdsSync(userId, workspaceId);
     userSettingsQuery.workspaceId = workspaceId;
     contactQuery = { userId: { $in: sharedUids }, chatId, workspaceId };
   }
@@ -72,7 +74,84 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     return { skipped: true, reason: 'muted' };
   }
 
-  if (contact && contact.pendingCampaignId && !contact.pendingCampaignId.startsWith('OPENING:')) {
+  if (contact && contact.pendingCampaignId && (contact.pendingCampaignId.startsWith('FLOW_WAIT:') || contact.pendingCampaignId.startsWith('FLOW_FOLLOW_WAIT:')) && source !== 'comment') {
+    const flowReplyResult = await handleFlowReply({
+      userId,
+      contact,
+      platform,
+      text,
+      workspaceId,
+      passedToken,
+      userSettings,
+      sharedUids,
+      io
+    });
+    if (flowReplyResult?.handled) {
+      return flowReplyResult;
+    }
+  }
+
+  if (contact && contact.pendingCampaignId && contact.pendingCampaignId.startsWith('EMAIL_WAIT:') && source !== 'comment') {
+    const [, pendingCampId, retryStr] = contact.pendingCampaignId.split(':');
+    const retries = parseInt(retryStr || '0', 10) || 0;
+    const emailMatch = await Campaign.findById(pendingCampId);
+
+    if (emailMatch && emailMatch.status === 'Active') {
+      const activeToken = passedToken || (platform === 'facebook' ? (userSettings?.facebookAccessToken || userSettings?.instagramAccessToken) : (userSettings?.instagramAccessToken || userSettings?.facebookAccessToken)) || process.env.META_PAGE_ACCESS_TOKEN;
+      const capturedEmail = extractEmailFromText(text);
+
+      if (capturedEmail) {
+        await syncEmailLeadToCrm({
+          userId: emailMatch.userId || userId,
+          sharedUids,
+          workspaceId,
+          chatId,
+          platform,
+          email: capturedEmail,
+          crmTag: emailMatch.crmTag || 'Email Lead',
+          crmWebhookUrl: emailMatch.crmWebhookUrl || '',
+          campaignId: emailMatch._id || emailMatch.id,
+          senderName: contact.name,
+          accessToken: activeToken
+        });
+
+        const rawSuccess = emailMatch.emailSuccessResponse || "Awesome! Your email {{email}} has been saved to our CRM. 🎉";
+        const successText = rawSuccess.replace(/\{\{\s*email\s*\}\}/gi, capturedEmail);
+        const sent = await sendMessageToInstagram(platform, chatId, successText, emailMatch.mediaUrl || emailMatch.videoUrl || emailMatch.linkUrl, userId, emailMatch.buttonText, activeToken, emailMatch.buttons);
+        if (sent) {
+          const autoReply = new Message({
+            userId,
+            workspaceId,
+            chatId: chatId || 'default',
+            sender: 'AI Agent',
+            text: successText,
+            type: 'sent',
+            platform,
+            isAI: true,
+            campaignId: emailMatch._id,
+            timestamp: new Date()
+          });
+          await autoReply.save().catch(() => {});
+          sharedUids.forEach(uid => io.to(uid).emit('new_message', autoReply));
+        }
+        return { email_captured: capturedEmail, campaign: emailMatch.name };
+      } else if (retries < 2) {
+        const retryMsg = "Please reply with a valid email address (e.g. name@example.com) so we can save it and continue! 📧";
+        await sendMessageToInstagram(platform, chatId, retryMsg, '', userId, '', activeToken);
+        await Contact.findByIdAndUpdate(contact.id || contact._id, {
+          pendingCampaignId: `EMAIL_WAIT:${pendingCampId}:${retries + 1}`,
+          lastActive: new Date()
+        });
+        return { invalid_email_prompted: true };
+      } else {
+        await Contact.findByIdAndUpdate(contact.id || contact._id, { pendingCampaignId: null });
+      }
+    } else {
+      await Contact.findByIdAndUpdate(contact.id || contact._id, { pendingCampaignId: null });
+    }
+  }
+
+  if (contact && contact.pendingCampaignId && !contact.pendingCampaignId.startsWith('OPENING:') && !contact.pendingCampaignId.startsWith('FLOW_WAIT:') && !contact.pendingCampaignId.startsWith('FLOW_FOLLOW_WAIT:') && !contact.pendingCampaignId.startsWith('EMAIL_WAIT:')) {
     console.log(`📡 [DESKTOP FALLBACK] User ${chatId} has pending campaign ${contact.pendingCampaignId}. Checking follow status...`);
     
     const pendingId = contact.pendingCampaignId;
@@ -170,7 +249,7 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     }
   } else if (contact && contact.pendingCampaignId && !contact.pendingCampaignId.includes(':')) {
     const incomingText = (text || '').toLowerCase().trim();
-    if (incomingText === 'yes' || incomingText.includes("i've followed") || incomingText.includes("ive followed")) {
+    if (incomingText === 'yes' || incomingText.includes("follow") || incomingText.includes("done")) {
       const match = await Campaign.findById(contact.pendingCampaignId);
       if (match && match.status === 'Active') {
         let isFollowing = platform === 'facebook' ? true : await checkFollowerStatus(platform, chatId, userId, userSettings);
@@ -196,7 +275,6 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     }
   }
 
-  const sharedUids = getSharedUserIdsSync(userId, workspaceId);
   let cachedCampaignsMerged = [];
   let allCached = true;
   for (const uid of sharedUids) {
@@ -219,25 +297,112 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     allCached ? Promise.resolve(cachedCampaignsMerged) : Campaign.find(campaignQuery)
   ]);
 
-  const matchedFlow = activeFlows.find(f => {
+  const activeToken = passedToken || (platform === 'facebook' ? (userSettings?.facebookAccessToken || userSettings?.instagramAccessToken) : (userSettings?.instagramAccessToken || userSettings?.facebookAccessToken)) || process.env.META_PAGE_ACCESS_TOKEN;
+
+  // Priority Pass for Comment Moderation Shield (before keyword DMs / public replies!)
+  if (source === 'comment' && commentId) {
+    const modFlows = activeFlows.filter(isModerationFlow);
+    for (const mFlow of modFlows) {
+      const kwRaw = (mFlow.triggerKeyword || '*').trim();
+      const kws = kwRaw.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const cleanUserMsg = text.toLowerCase().replace(/\s+/g, ' ').trim();
+      const matchesTrigger = kws.length === 0 || kws.some(k => k === '*' || cleanUserMsg.includes(k));
+      if (!matchesTrigger) continue;
+
+      const modRun = await runFlow(userId, mFlow._id || mFlow.id, chatId, platform, text, commentId, workspaceId, {
+        passedToken: activeToken,
+        userSettings,
+        source,
+        sharedUids,
+        io,
+        mediaId,
+        senderName: senderName || contact?.name || ''
+      });
+      if (modRun?.moderated) {
+        return {
+          moderated: true,
+          hidden: true,
+          flow: mFlow.name,
+          ...modRun
+        };
+      }
+    }
+
+    const modCampaigns = activeCampaignsRaw.filter(isModerationCampaign);
+    for (const mc of modCampaigns) {
+      const platformMatch = !mc.platform || mc.platform === 'all' || mc.platform === (platform || 'instagram');
+      if (!platformMatch) continue;
+
+      const isPostIdValid = mc.postId && mc.postId !== 'any' && mc.postId !== '' && String(mc.postId) !== 'undefined' && String(mc.postId) !== 'null';
+      const postMatch = isPostIdValid
+        ? Boolean(mediaId && String(mc.postId) === String(mediaId))
+        : Boolean(mc.isUniversal || mc.isAnyPost || !mc.postId || String(mc.postId) === 'any');
+      if (!postMatch) continue;
+
+      const kwRaw = (mc.trigger || '*').trim();
+      const kws = kwRaw.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const cleanUserMsg = text.toLowerCase().replace(/\s+/g, ' ').trim();
+      const kwMatch = kws.length === 0 || kws.some(k => k === '*' || cleanUserMsg.includes(k));
+      if (!kwMatch) continue;
+
+      const modOutcome = await moderateAndLogComment({
+        platform,
+        commentId,
+        mediaId,
+        text,
+        userId: mc.userId || userId,
+        workspaceId,
+        chatId,
+        senderName: senderName || contact?.name || chatId,
+        activeToken,
+        ruleId: mc._id || mc.id,
+        ruleType: 'campaign',
+        ruleName: mc.name || 'Hide Negative / Spam Comments',
+        moderationConfig: mc.moderationConfig || {},
+        sharedUids,
+        io
+      });
+
+      if (modOutcome.hidden) {
+        await Campaign.findByIdAndUpdate(mc._id || mc.id, { $inc: { dmsSent: 1 } }).catch(() => {});
+        return {
+          moderated: true,
+          hidden: true,
+          campaign: mc.name,
+          ...modOutcome
+        };
+      }
+    }
+  }
+
+  const matchedFlow = activeFlows.filter(f => !isModerationFlow(f)).find(f => {
     if (!f.triggerKeyword) return false;
-    const keywords = f.triggerKeyword.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim());
+    const keywords = f.triggerKeyword.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
     const cleanUserMsg = text.toLowerCase().replace(/\s+/g, ' ').trim();
     return keywords.some(k => k === '*' || cleanUserMsg.includes(k));
   });
 
   if (matchedFlow) {
     console.log(`🌊 FLOW MATCH: Triggering Flow "${matchedFlow.name}" for Sender: ${chatId}`);
-    await runFlow(userId, matchedFlow._id, chatId, platform, text, commentId, workspaceId);
+    await runFlow(userId, matchedFlow._id, chatId, platform, text, commentId, workspaceId, {
+      passedToken: activeToken,
+      userSettings,
+      source,
+      sharedUids,
+      io,
+      mediaId,
+      senderName: senderName || contact?.name || ''
+    });
     if (source === 'comment' && commentId) {
-      const activeToken = passedToken || (platform === 'facebook' ? (userSettings?.facebookAccessToken || userSettings?.instagramAccessToken) : (userSettings?.instagramAccessToken || userSettings?.facebookAccessToken)) || process.env.META_PAGE_ACCESS_TOKEN;
-      const replyText = matchedFlow.publicReplyText || `Check your DMs! 🚀 I've sent you the info.`;
+      const flowNodes = Array.isArray(matchedFlow.nodes) ? matchedFlow.nodes : [];
+      const triggerNode = flowNodes.find(n => n.type === 'trigger');
+      const replyText = matchedFlow.publicReplyText || triggerNode?.data?.publicReplyText || `Check your DMs! 🚀 I've sent you the info.`;
       await sendPublicComment(platform, commentId, replyText, userId, activeToken);
     }
     return { flow: matchedFlow.name };
   }
 
-  let activeCampaigns = activeCampaignsRaw.sort((a, b) => {
+  let activeCampaigns = activeCampaignsRaw.filter(c => !isModerationCampaign(c)).sort((a, b) => {
     const aSpecificPost = a.postId && a.postId !== 'any' && a.postId !== '' && String(a.postId) !== 'undefined' && String(a.postId) !== 'null';
     const bSpecificPost = b.postId && b.postId !== 'any' && b.postId !== '' && String(b.postId) !== 'undefined' && String(b.postId) !== 'null';
     if (aSpecificPost && !bSpecificPost) return -1;
@@ -373,7 +538,9 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
         console.error("AI Flow Gen Error:", aiErr);
       }
     }
-    const dmPromise = sendMessageToInstagram(platform, chatId, finalResponse, match.mediaUrl || match.videoUrl || match.linkUrl, userId, match.buttonText, activeToken, match.buttons, '', commentId);
+    const outboundButtons = match.collectEmail ? [] : match.buttons;
+    const outboundBtnText = match.collectEmail ? '' : match.buttonText;
+    const dmPromise = sendMessageToInstagram(platform, chatId, finalResponse, match.mediaUrl || match.videoUrl || match.linkUrl, userId, outboundBtnText, activeToken, outboundButtons, '', commentId);
 
     let commentPromise = Promise.resolve(true);
     if (source === 'comment' && commentId) {
@@ -399,10 +566,21 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
       
       await Promise.all([
         autoReply.save().catch(dbErr => console.error("⚠️ Failed to save campaign message to DB:", dbErr.message)),
-        Campaign.findByIdAndUpdate(match._id, { $inc: { dmsSent: 1 } }).catch(dbErr => console.error("⚠️ Failed to increment dmsSent:", dbErr.message))
+        Campaign.findByIdAndUpdate(match._id, { $inc: { dmsSent: 1 } }).catch(dbErr => console.error("⚠️ Failed to increment dmsSent:", dbErr.message)),
+        match.collectEmail
+          ? Contact.findOneAndUpdate(
+              contactQuery,
+              {
+                pendingCampaignId: `EMAIL_WAIT:${match._id}:0`,
+                platform: platform || 'instagram',
+                lastActive: new Date(),
+                $setOnInsert: { userId, name: chatId, tags: [], notes: '', totalMessages: 1 }
+              },
+              { upsert: true }
+            ).catch(dbErr => console.error("⚠️ Failed to set EMAIL_WAIT state:", dbErr.message))
+          : Promise.resolve()
       ]);
 
-      const sharedUids = getSharedUserIdsSync(userId, workspaceId);
       sharedUids.forEach(uid => {
         io.to(uid).emit('new_message', autoReply);
       });
