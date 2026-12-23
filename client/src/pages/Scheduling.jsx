@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import {
   Plus, Calendar, Clock, Video, Image as ImageIcon, Send, X, Check, ChevronLeft, ChevronRight,
   ChevronDown, Trash2, Globe, AlertCircle, Info, Sparkles, Zap, Heart, MessageCircle, Home,
-  Instagram, Facebook, Film, Save, Layers, UploadCloud, Loader2, Link as LinkIcon, Pencil, MapPin, ExternalLink
+  Instagram, Facebook, Film, Save, Layers, UploadCloud, Loader2, Link as LinkIcon, Pencil, MapPin, ExternalLink, ArrowLeft
 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { useNotification } from '../App';
@@ -303,7 +304,8 @@ export default function Scheduling() {
 
   const [savedCaptions, setSavedCaptions] = useState([]);
   const [showCaptionsModal, setShowCaptionsModal] = useState(false);
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 1024);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 1024 : false);
+  const [portalTarget, setPortalTarget] = useState(null);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const textareaRef = useRef(null);
   const popularEmojis = ['🔥', '🚀', '❤️', '✨', '😍', '👇', '📸', '💬', '🌟', '🎯', '💡', '👑', '🤩', '✅', '💯', '👏'];
@@ -491,6 +493,13 @@ export default function Scheduling() {
   });
 
   const chatRef = useRef(null);
+
+  useEffect(() => {
+    setPortalTarget(document.getElementById('topbar-actions-portal'));
+    const handleResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     fetchPosts();
@@ -1382,6 +1391,44 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
 
   if (loading) return <LoadingSpinner />;
 
+  const activePortalTarget = portalTarget || (typeof document !== 'undefined' ? document.getElementById('topbar-actions-portal') : null);
+  const navbarActionPortal = activePortalTarget ? createPortal(
+    showCreate ? (
+      <button
+        type="button"
+        onClick={() => setShowCreate(false)}
+        style={{
+          display: 'flex', alignItems: 'center', gap: '6px',
+          padding: '7px 14px', borderRadius: '10px',
+          border: '1px solid var(--border-subtle)', background: 'var(--bg-card)',
+          color: 'var(--text-main)', fontSize: '0.82rem', fontWeight: '600',
+          cursor: 'pointer', transition: 'all 0.2s', whiteSpace: 'nowrap'
+        }}
+      >
+        <ArrowLeft size={15} /> Back to Posts
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setShowCreate(true)}
+        style={{
+          display: 'flex', alignItems: 'center', gap: '6px',
+          padding: '8px 16px', background: '#3b82f6', color: 'white',
+          border: 'none', borderRadius: '10px', fontSize: '0.85rem', fontWeight: '700',
+          cursor: 'pointer', transition: 'all 0.2s',
+          boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)', whiteSpace: 'nowrap'
+        }}
+        onMouseOver={(e) => { e.currentTarget.style.background = '#2563eb'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+        onMouseOut={(e) => { e.currentTarget.style.background = '#3b82f6'; e.currentTarget.style.transform = 'translateY(0)'; }}
+      >
+        <Plus size={16} /> Create post
+      </button>
+    ),
+    activePortalTarget
+  ) : null;
+
+  const hasActiveFilters = postStatusFilter !== 'All posts' || platformFilter !== 'All platforms' || dateFilter !== 'All dates';
+
   const visiblePosts = posts.filter(post => {
     if (platformFilter !== 'All platforms') {
       const pLabel = platformFilter.toLowerCase();
@@ -1405,6 +1452,25 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
       if (filterLower === 'draft' && statusLower !== 'draft') return false;
     }
 
+    if (dateFilter !== 'All dates') {
+      const rawDate = post.scheduledFor || post.createdAt;
+      if (!rawDate) return false;
+      const postDate = new Date(rawDate);
+      if (isNaN(postDate.getTime())) return false;
+
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startOfTomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const startOfDayAfter = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2);
+      const endOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+      const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+
+      if (dateFilter === 'Today' && (postDate < startOfToday || postDate >= startOfTomorrow)) return false;
+      if (dateFilter === 'Tomorrow' && (postDate < startOfTomorrow || postDate >= startOfDayAfter)) return false;
+      if (dateFilter === 'This week' && (postDate < startOfToday || postDate > endOfWeek)) return false;
+      if (dateFilter === 'This month' && (postDate < new Date(now.getFullYear(), now.getMonth(), 1) || postDate > endOfMonth)) return false;
+    }
+
     return true;
   }).sort((a, b) => {
     const timeA = new Date(a.scheduledFor || a.createdAt || Date.now()).getTime();
@@ -1421,38 +1487,41 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
 
   if (showCreate) {
     return (
-      <div style={{
-        padding: '16px 0 0 0', margin: '0', fontFamily: 'Inter, system-ui, sans-serif', height: '100%',
-        display: 'flex', flexDirection: 'column', background: 'var(--sidebar-bg)', overflow: 'hidden'
+      <div className="scheduling-shell" style={{
+        padding: '0', margin: '0', fontFamily: 'Inter, system-ui, sans-serif', height: '100%',
+        display: 'flex', flexDirection: 'column', background: 'var(--bg-dark)', overflow: 'hidden'
       }}>
+        {navbarActionPortal}
         <div style={{
-          background: 'var(--sidebar-bg)', width: '100%', maxWidth: 'none', margin: '0',
-          display: 'flex', flexDirection: 'column', height: '100%'
+          background: 'var(--bg-dark)', width: '100%', maxWidth: 'none', margin: '0',
+          display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden'
         }}>
           {/* Header */}
-          <div style={{ padding: '24px', background: 'transparent', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexShrink: 0 }}>
+          <div style={{ padding: isMobile ? '16px 16px 12px 16px' : '18px 24px 12px 24px', background: 'transparent', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0, borderBottom: '1px solid var(--border-subtle)' }}>
             <div>
-              <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', margin: '0 0 4px 0' }}>Create Post</h3>
-              <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>create & publish content</p>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)', margin: '0 0 2px 0' }}>Create Post</h3>
+              <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>Create, schedule & publish content across your channels</p>
             </div>
             <button
+              type="button"
               onClick={() => setShowCreate(false)}
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px' }}
+              style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '8px' }}
+              title="Close composer"
             >
-              <X size={24} />
+              <X size={18} />
             </button>
           </div>
 
           {/* Body */}
-          <div style={{ padding: '0 24px 24px 24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px', alignItems: 'start', flex: 1, overflow: 'hidden' }}>
+          <div style={{ padding: isMobile ? '16px' : '20px 24px', display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? '20px' : '28px', alignItems: 'start', flex: 1, overflowY: isMobile ? 'auto' : 'hidden', minHeight: 0 }}>
             
             {/* Left Column - Content & Media */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto', paddingRight: '12px', height: '100%' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', overflowY: isMobile ? 'visible' : 'auto', paddingRight: isMobile ? '0' : '8px', height: isMobile ? 'auto' : '100%' }}>
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '8px' }}>content</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Content</label>
                 
                     {(newPost.platforms || (newPost.platform ? [newPost.platform] : [])).some(p => ['instagram', 'facebook', 'threads', 'twitter'].includes(p)) && (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '24px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '18px' }}>
                         <div
                           onClick={() => {
                             setPostType('image');
@@ -1463,18 +1532,18 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                             }
                           }}
                           style={{
-                            padding: '16px 12px', borderRadius: '12px',
-                            background: postType === 'image' ? '#eef2ff' : 'var(--sidebar-bg)',
-                            border: postType === 'image' ? '2px solid #6366f1' : '2px solid transparent',
-                            color: postType === 'image' ? '#4f46e5' : 'var(--text-muted)',
-                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
+                            padding: '14px 10px', borderRadius: '12px',
+                            background: postType === 'image' ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card)',
+                            border: postType === 'image' ? '2px solid #3b82f6' : '1px solid var(--border-subtle)',
+                            color: postType === 'image' ? '#3b82f6' : 'var(--text-muted)',
+                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
                             transition: 'all 0.2s', textAlign: 'center',
-                            boxShadow: postType === 'image' ? '0 4px 12px rgba(99, 102, 241, 0.15)' : 'none'
+                            boxShadow: postType === 'image' ? '0 4px 12px rgba(59, 130, 246, 0.15)' : 'none'
                           }}
                         >
-                          <ImageIcon size={24} />
-                          <div style={{ fontSize: '0.9rem', fontWeight: '700', color: postType === 'image' ? '#312e81' : '#334155' }}>Image</div>
-                          <div style={{ fontSize: '0.7rem', color: postType === 'image' ? '#4f46e5' : 'var(--text-muted)' }}>Single photo</div>
+                          <ImageIcon size={22} />
+                          <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-main)' }}>Image</div>
+                          <div style={{ fontSize: '0.7rem', color: postType === 'image' ? '#3b82f6' : 'var(--text-muted)' }}>Single photo</div>
                         </div>
 
                         <div
@@ -1487,18 +1556,18 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                             }
                           }}
                           style={{
-                            padding: '16px 12px', borderRadius: '12px',
-                            background: postType === 'video' ? '#eef2ff' : 'var(--sidebar-bg)',
-                            border: postType === 'video' ? '2px solid #6366f1' : '2px solid transparent',
-                            color: postType === 'video' ? '#4f46e5' : 'var(--text-muted)',
-                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
+                            padding: '14px 10px', borderRadius: '12px',
+                            background: postType === 'video' ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card)',
+                            border: postType === 'video' ? '2px solid #3b82f6' : '1px solid var(--border-subtle)',
+                            color: postType === 'video' ? '#3b82f6' : 'var(--text-muted)',
+                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
                             transition: 'all 0.2s', textAlign: 'center',
-                            boxShadow: postType === 'video' ? '0 4px 12px rgba(99, 102, 241, 0.15)' : 'none'
+                            boxShadow: postType === 'video' ? '0 4px 12px rgba(59, 130, 246, 0.15)' : 'none'
                           }}
                         >
-                          <Film size={24} />
-                          <div style={{ fontSize: '0.9rem', fontWeight: '700', color: postType === 'video' ? '#312e81' : '#334155' }}>Video</div>
-                          <div style={{ fontSize: '0.7rem', color: postType === 'video' ? '#4f46e5' : 'var(--text-muted)' }}>Reel or Video</div>
+                          <Film size={22} />
+                          <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-main)' }}>Video</div>
+                          <div style={{ fontSize: '0.7rem', color: postType === 'video' ? '#3b82f6' : 'var(--text-muted)' }}>Reel or Video</div>
                         </div>
 
                         <div
@@ -1510,18 +1579,18 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                             setPostType('carousel');
                           }}
                           style={{
-                            padding: '16px 12px', borderRadius: '12px',
-                            background: postType === 'carousel' ? '#eef2ff' : 'var(--sidebar-bg)',
-                            border: postType === 'carousel' ? '2px solid #6366f1' : '2px solid transparent',
-                            color: postType === 'carousel' ? '#4f46e5' : 'var(--text-muted)',
-                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
+                            padding: '14px 10px', borderRadius: '12px',
+                            background: postType === 'carousel' ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card)',
+                            border: postType === 'carousel' ? '2px solid #3b82f6' : '1px solid var(--border-subtle)',
+                            color: postType === 'carousel' ? '#3b82f6' : 'var(--text-muted)',
+                            cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px',
                             transition: 'all 0.2s', textAlign: 'center',
-                            boxShadow: postType === 'carousel' ? '0 4px 12px rgba(99, 102, 241, 0.15)' : 'none'
+                            boxShadow: postType === 'carousel' ? '0 4px 12px rgba(59, 130, 246, 0.15)' : 'none'
                           }}
                         >
-                          <Layers size={24} />
-                          <div style={{ fontSize: '0.9rem', fontWeight: '700', color: postType === 'carousel' ? '#312e81' : '#334155' }}>Carousel</div>
-                          <div style={{ fontSize: '0.7rem', color: postType === 'carousel' ? '#4f46e5' : 'var(--text-muted)' }}>Multiple photos</div>
+                          <Layers size={22} />
+                          <div style={{ fontSize: '0.88rem', fontWeight: '700', color: 'var(--text-main)' }}>Carousel</div>
+                          <div style={{ fontSize: '0.7rem', color: postType === 'carousel' ? '#3b82f6' : 'var(--text-muted)' }}>Multiple photos</div>
                         </div>
                       </div>
                     )}
@@ -1547,8 +1616,8 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                       <button
                         onClick={handleSaveCaption}
                         style={{
-                          padding: '8px 16px', borderRadius: '8px', background: '#e0e7ff',
-                          color: '#4338ca', border: 'none', fontWeight: '600', fontSize: '0.85rem',
+                          padding: '8px 16px', borderRadius: '8px', background: 'rgba(59, 130, 246, 0.12)',
+                          color: '#3b82f6', border: '1px solid rgba(59, 130, 246, 0.25)', fontWeight: '600', fontSize: '0.85rem',
                           cursor: 'pointer'
                         }}
                       >
@@ -1682,9 +1751,9 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                   <div
                     onClick={() => fileInputRef.current.click()}
                     style={{
-                      width: '100%', padding: '24px', border: '1.5px dashed #94a3b8', borderRadius: '12px',
+                      width: '100%', padding: '24px', border: '1.5px dashed var(--border-subtle)', borderRadius: '12px',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
-                      cursor: 'pointer', background: 'var(--border-subtle)', color: 'var(--text-muted)', fontWeight: '600', fontSize: '0.95rem'
+                      cursor: 'pointer', background: 'var(--bg-card)', color: 'var(--text-muted)', fontWeight: '600', fontSize: '0.95rem'
                     }}
                   >
                     <input 
@@ -2425,15 +2494,20 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
             </div>
 
             {/* Right Column - Settings */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%', overflowY: 'auto', paddingRight: '12px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', height: isMobile ? 'auto' : '100%', overflowY: isMobile ? 'visible' : 'auto', paddingRight: isMobile ? '0' : '8px' }}>
               
               {/* Platforms */}
               <div>
-                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '12px' }}>platforms</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '10px' }}>Platforms</label>
                   <div style={{
                     width: '100%', display: 'flex', flexWrap: 'wrap', gap: '12px'
                   }}>
-                    {connectedPlatforms.map(plat => {
+                    {connectedPlatforms.length === 0 ? (
+                      <div style={{ width: '100%', padding: '16px', borderRadius: '12px', border: '1px dashed var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-muted)', fontSize: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                        <span>No social channels connected yet.</span>
+                        <button type="button" onClick={() => navigate('/connections')} style={{ padding: '7px 14px', borderRadius: '8px', border: 'none', background: '#3b82f6', color: 'white', fontWeight: '600', fontSize: '0.8rem', cursor: 'pointer', whiteSpace: 'nowrap' }}>Connect Channel</button>
+                      </div>
+                    ) : connectedPlatforms.map(plat => {
                       const isSelected = (newPost.platforms || (newPost.platform ? [newPost.platform] : [])).includes(plat.id);
                       return (
                         <div 
@@ -2497,10 +2571,10 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               </div>
 
               {/* Date & Timezone */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '16px' }}>
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                      <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', margin: 0 }}>date & time</label>
+                      <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', margin: 0 }}>Date & Time</label>
                       
                     </div>
                   <div style={{ position: 'relative' }}>
@@ -2509,22 +2583,22 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                       value={newPost.scheduledFor || ''}
                       onChange={e => setNewPost({ ...newPost, scheduledFor: e.target.value })}
                       style={{
-                        width: '100%', padding: '12px 14px', borderRadius: '8px',
-                        border: 'none', outline: 'none', fontSize: '0.9rem',
-                        color: 'var(--text-main)', background: 'var(--bg-card)'
+                        width: '100%', padding: '11px 14px', borderRadius: '10px',
+                        border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.9rem',
+                        color: 'var(--text-main)', background: 'var(--bg-card)', boxSizing: 'border-box'
                       }}
                     />
                   </div>
                 </div>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '8px' }}>timezone</label>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '8px' }}>Timezone</label>
                   <select
                     value={selectedTimezone}
                     onChange={e => handleTimezoneChange(e.target.value)}
                     style={{
-                      width: '100%', padding: '12px 14px', borderRadius: '8px',
-                      border: 'none', outline: 'none', fontSize: '0.9rem',
-                      color: 'var(--text-main)', background: 'var(--bg-card)'
+                      width: '100%', padding: '11px 14px', borderRadius: '10px',
+                      border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.9rem',
+                      color: 'var(--text-main)', background: 'var(--bg-card)', boxSizing: 'border-box'
                     }}
                   >
                     {timezoneOptions.map(opt => (
@@ -2541,8 +2615,8 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                 if (hasThreads && !isThreadsConnected) {
                   return (
                     <div style={{
-                      background: '#fef2f2',
-                      border: '1px solid #fee2e2',
+                      background: 'rgba(239, 68, 68, 0.08)',
+                      border: '1px solid rgba(239, 68, 68, 0.25)',
                       borderRadius: '12px',
                       padding: '16px',
                       display: 'flex',
@@ -2584,16 +2658,16 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
           </div>
 
           {/* Footer */}
-          <div style={{ padding: '24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '24px', borderTop: '1px solid var(--border-subtle)' }}>
+          <div style={{ padding: isMobile ? '14px 16px' : '16px 24px', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '12px', flexWrap: 'wrap', borderTop: '1px solid var(--border-subtle)', background: 'var(--bg-card)', flexShrink: 0 }}>
             <button
               onClick={() => setShowCreate(false)}
               style={{ 
-                background: '#eff6ff', border: '1px solid #3b82f6', color: '#3b82f6', 
-                padding: '14px 32px', borderRadius: '12px', fontSize: '1.05rem', 
+                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', color: 'var(--text-main)', 
+                padding: '10px 22px', borderRadius: '10px', fontSize: '0.92rem', 
                 fontWeight: '600', cursor: 'pointer', transition: 'all 0.2s'
               }}
-              onMouseOver={(e) => { e.currentTarget.style.background = '#dbeafe'; e.currentTarget.style.borderColor = '#2563eb'; }}
-              onMouseOut={(e) => { e.currentTarget.style.background = '#eff6ff'; e.currentTarget.style.borderColor = '#3b82f6'; }}
+              onMouseOver={(e) => { e.currentTarget.style.background = 'var(--bg-dark)'; }}
+              onMouseOut={(e) => { e.currentTarget.style.background = 'var(--bg-card)'; }}
             >
               Cancel
             </button>
@@ -2602,28 +2676,28 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               disabled={submitting}
               style={{
                 background: submitting ? 'var(--text-muted)' : '#10b981',
-                color: 'white', border: 'none', padding: '14px 24px',
-                borderRadius: '12px', fontSize: '1.05rem', fontWeight: '600', cursor: submitting ? 'not-allowed' : 'pointer',
+                color: 'white', border: 'none', padding: '10px 20px',
+                borderRadius: '10px', fontSize: '0.92rem', fontWeight: '700', cursor: submitting ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', gap: '8px',
-                boxShadow: submitting ? 'none' : '0 4px 15px rgba(16, 185, 129, 0.3)',
+                boxShadow: submitting ? 'none' : '0 4px 12px rgba(16, 185, 129, 0.25)',
                 transition: 'all 0.2s ease'
               }}
             >
-              Post Immediately <Send size={18} />
+              Post Immediately <Send size={16} />
             </button>
             <button
               onClick={(e) => handleAddSubmit(e, false)}
               disabled={submitting}
               style={{
                 background: submitting ? 'var(--text-muted)' : '#3b82f6',
-                color: 'white', border: 'none', padding: '14px 36px',
-                borderRadius: '12px', fontSize: '1.05rem', fontWeight: '600', cursor: submitting ? 'not-allowed' : 'pointer',
+                color: 'white', border: 'none', padding: '10px 24px',
+                borderRadius: '10px', fontSize: '0.92rem', fontWeight: '700', cursor: submitting ? 'not-allowed' : 'pointer',
                 display: 'flex', alignItems: 'center', gap: '8px',
-                boxShadow: submitting ? 'none' : '0 4px 15px rgba(59, 130, 246, 0.3)',
+                boxShadow: submitting ? 'none' : '0 4px 12px rgba(59, 130, 246, 0.25)',
                 transition: 'all 0.2s ease'
               }}
             >
-              {submitting ? 'Scheduling...' : 'Schedule Post'}
+              {submitting ? 'Saving...' : 'Schedule Post'}
             </button>
           </div>
         </div>
@@ -2632,69 +2706,53 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
   }
 
   return (
-    <div style={{ padding: '16px 0 0 0', maxWidth: 'none', margin: '0', fontFamily: 'Inter, system-ui, sans-serif', height: '100%', display: 'flex', flexDirection: 'column' }} onClick={() => {
+    <div className="scheduling-shell" style={{ padding: isMobile ? '14px 16px 20px 16px' : '18px 24px 24px 24px', maxWidth: 'none', margin: '0', fontFamily: 'Inter, system-ui, sans-serif', height: '100%', display: 'flex', flexDirection: 'column', gap: '18px', boxSizing: 'border-box', overflow: 'hidden' }} onClick={() => {
       setShowPostStatusDropdown(false);
       setShowPlatformDropdown(false);
       setShowDateDropdown(false);
       setShowSortDropdown(false);
     }}>
-      
-      {/* Top Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 24px 0 24px' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)' }}>Posts</h2>
-          <p style={{ margin: '4px 0 0 0', fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: '500' }}>Manage and schedule your social media content</p>
-        </div>
-        <button onClick={() => setShowCreate(true)} style={{
-          display: 'flex', alignItems: 'center', gap: '8px',
-          background: '#3b82f6', color: 'white', border: 'none',
-          padding: '10px 20px', borderRadius: '8px', fontWeight: '600',
-          fontSize: '0.9rem', cursor: 'pointer', transition: 'all 0.2s',
-          boxShadow: '0 4px 12px rgba(124, 58, 237, 0.25)'
-        }} onMouseOver={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(124, 58, 237, 0.35)'; }} onMouseOut={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(124, 58, 237, 0.25)'; }}>
-          <Plus size={16} /> Create post
-        </button>
-      </div>
+      {navbarActionPortal}
 
       {/* Filters Row */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px', padding: '16px 24px 0 24px', marginTop: '16px' }}>
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           
           {/* All Posts Dropdown */}
           <div style={{ position: 'relative' }}>
             <button 
-              onClick={(e) => { e.stopPropagation(); setShowPostStatusDropdown(!showPostStatusDropdown); setShowPlatformDropdown(false); setShowDateDropdown(false); }}
+              onClick={(e) => { e.stopPropagation(); setShowPostStatusDropdown(!showPostStatusDropdown); setShowPlatformDropdown(false); setShowDateDropdown(false); setShowSortDropdown(false); }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
-                background: postStatusFilter !== 'All posts' ? 'var(--sidebar-bg)' : 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)',
-                padding: '8px 12px', borderRadius: '6px', fontSize: '0.85rem',
-                fontWeight: '500', cursor: 'pointer'
+                background: 'var(--bg-card)',
+                color: postStatusFilter !== 'All posts' ? 'var(--text-main)' : 'var(--text-muted)',
+                border: postStatusFilter !== 'All posts' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem',
+                fontWeight: '600', cursor: 'pointer', transition: 'all 0.15s ease'
               }}
             >
               {postStatusFilter} <ChevronDown size={14} />
             </button>
             {showPostStatusDropdown && (
               <div style={{
-                position: 'absolute', top: '100%', left: 0, marginTop: '4px',
-                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', zIndex: 50, minWidth: '160px',
-                padding: '4px 0'
+                position: 'absolute', top: '100%', left: 0, marginTop: '6px',
+                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)', zIndex: 50, minWidth: '170px',
+                padding: '4px 0', overflow: 'hidden'
               }}>
                 {['All posts', 'Processing', 'Scheduled', 'Published', 'Failed'].map(status => (
                   <div 
                     key={status}
                     onClick={() => { setPostStatusFilter(status); setShowPostStatusDropdown(false); }}
                     style={{
-                      padding: '8px 16px', fontSize: '0.85rem', cursor: 'pointer',
+                      padding: '9px 14px', fontSize: '0.85rem', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: postStatusFilter === status ? 'var(--bg-dark)' : 'var(--bg-card)',
-                      color: 'var(--text-main)'
+                      background: postStatusFilter === status ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                      color: 'var(--text-main)', fontWeight: postStatusFilter === status ? '600' : '500'
                     }}
-                    onMouseOver={(e) => e.currentTarget.style.background = 'var(--sidebar-bg)'}
-                    onMouseOut={(e) => e.currentTarget.style.background = postStatusFilter === status ? 'var(--bg-dark)' : 'var(--bg-card)'}
                   >
                     {status}
-                    {postStatusFilter === status && <Check size={14} color="#0f172a" />}
+                    {postStatusFilter === status && <Check size={14} color="#3b82f6" />}
                   </div>
                 ))}
               </div>
@@ -2704,55 +2762,53 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
           {/* All Platforms Dropdown */}
           <div style={{ position: 'relative' }}>
             <button 
-              onClick={(e) => { e.stopPropagation(); setShowPlatformDropdown(!showPlatformDropdown); setShowPostStatusDropdown(false); setShowDateDropdown(false); }}
+              onClick={(e) => { e.stopPropagation(); setShowPlatformDropdown(!showPlatformDropdown); setShowPostStatusDropdown(false); setShowDateDropdown(false); setShowSortDropdown(false); }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
-                background: platformFilter !== 'All platforms' ? 'var(--sidebar-bg)' : 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)',
-                padding: '8px 12px', borderRadius: '6px', fontSize: '0.85rem',
-                fontWeight: '500', cursor: 'pointer'
+                background: 'var(--bg-card)',
+                color: platformFilter !== 'All platforms' ? 'var(--text-main)' : 'var(--text-muted)',
+                border: platformFilter !== 'All platforms' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem',
+                fontWeight: '600', cursor: 'pointer', transition: 'all 0.15s ease'
               }}
             >
               {platformFilter} <ChevronDown size={14} />
             </button>
             {showPlatformDropdown && (
               <div style={{
-                position: 'absolute', top: '100%', left: 0, marginTop: '4px',
-                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', zIndex: 50, minWidth: '160px',
+                position: 'absolute', top: '100%', left: 0, marginTop: '6px',
+                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)', zIndex: 50, minWidth: '185px',
                 padding: '4px 0', maxHeight: '300px', overflowY: 'auto'
               }}>
                 <div 
                   onClick={() => { setPlatformFilter('All platforms'); setShowPlatformDropdown(false); }}
                   style={{
-                    padding: '8px 16px', fontSize: '0.85rem', cursor: 'pointer',
+                    padding: '9px 14px', fontSize: '0.85rem', cursor: 'pointer',
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                    background: platformFilter === 'All platforms' ? 'var(--bg-dark)' : 'var(--bg-card)',
-                    color: 'var(--text-main)'
+                    background: platformFilter === 'All platforms' ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                    color: 'var(--text-main)', fontWeight: platformFilter === 'All platforms' ? '600' : '500'
                   }}
-                  onMouseOver={(e) => e.currentTarget.style.background = 'var(--sidebar-bg)'}
-                  onMouseOut={(e) => e.currentTarget.style.background = platformFilter === 'All platforms' ? 'var(--bg-dark)' : 'var(--bg-card)'}
                 >
                   All platforms
-                  {platformFilter === 'All platforms' && <Check size={14} color="#0f172a" />}
+                  {platformFilter === 'All platforms' && <Check size={14} color="#3b82f6" />}
                 </div>
                 {connectedPlatforms.map(plat => (
                   <div 
                     key={plat.id}
                     onClick={() => { setPlatformFilter(plat.label); setShowPlatformDropdown(false); }}
                     style={{
-                      padding: '8px 16px', fontSize: '0.85rem', cursor: 'pointer',
+                      padding: '9px 14px', fontSize: '0.85rem', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: platformFilter === plat.label ? 'var(--bg-dark)' : 'var(--bg-card)',
-                      color: 'var(--text-main)'
+                      background: platformFilter === plat.label ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                      color: 'var(--text-main)', fontWeight: platformFilter === plat.label ? '600' : '500'
                     }}
-                    onMouseOver={(e) => e.currentTarget.style.background = 'var(--sidebar-bg)'}
-                    onMouseOut={(e) => e.currentTarget.style.background = platformFilter === plat.label ? 'var(--bg-dark)' : 'var(--bg-card)'}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <span style={{ color: plat.color, display: 'flex', alignItems: 'center' }}>{plat.icon}</span>
                       {plat.label}
                     </div>
-                    {platformFilter === plat.label && <Check size={14} color="#0f172a" />}
+                    {platformFilter === plat.label && <Check size={14} color="#3b82f6" />}
                   </div>
                 ))}
               </div>
@@ -2762,83 +2818,100 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
           {/* All Dates Dropdown */}
           <div style={{ position: 'relative' }}>
             <button 
-              onClick={(e) => { e.stopPropagation(); setShowDateDropdown(!showDateDropdown); setShowPostStatusDropdown(false); setShowPlatformDropdown(false); }}
+              onClick={(e) => { e.stopPropagation(); setShowDateDropdown(!showDateDropdown); setShowPostStatusDropdown(false); setShowPlatformDropdown(false); setShowSortDropdown(false); }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
-                background: dateFilter !== 'All dates' ? 'var(--sidebar-bg)' : 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)',
-                padding: '8px 12px', borderRadius: '6px', fontSize: '0.85rem',
-                fontWeight: '500', cursor: 'pointer'
+                background: 'var(--bg-card)',
+                color: dateFilter !== 'All dates' ? 'var(--text-main)' : 'var(--text-muted)',
+                border: dateFilter !== 'All dates' ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem',
+                fontWeight: '600', cursor: 'pointer', transition: 'all 0.15s ease'
               }}
             >
-              <Calendar size={14} style={{ marginRight: '2px' }} />
+              <Calendar size={14} />
               {dateFilter} <ChevronDown size={14} />
             </button>
             {showDateDropdown && (
               <div style={{
-                position: 'absolute', top: '100%', left: 0, marginTop: '4px',
-                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', zIndex: 50, minWidth: '160px',
-                padding: '4px 0'
+                position: 'absolute', top: '100%', left: 0, marginTop: '6px',
+                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)', zIndex: 50, minWidth: '170px',
+                padding: '4px 0', overflow: 'hidden'
               }}>
                 {['All dates', 'Today', 'Tomorrow', 'This week', 'This month'].map(range => (
                   <div 
                     key={range}
-                    onClick={() => { setDateFilter(range); setShowDateDropdown(false); notify("Date filtering is simulated", "info"); }}
+                    onClick={() => { setDateFilter(range); setShowDateDropdown(false); }}
                     style={{
-                      padding: '8px 16px', fontSize: '0.85rem', cursor: 'pointer',
+                      padding: '9px 14px', fontSize: '0.85rem', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: dateFilter === range ? 'var(--bg-dark)' : 'var(--bg-card)',
-                      color: 'var(--text-main)'
+                      background: dateFilter === range ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                      color: 'var(--text-main)', fontWeight: dateFilter === range ? '600' : '500'
                     }}
-                    onMouseOver={(e) => e.currentTarget.style.background = 'var(--sidebar-bg)'}
-                    onMouseOut={(e) => e.currentTarget.style.background = dateFilter === range ? 'var(--bg-dark)' : 'var(--bg-card)'}
                   >
                     {range}
-                    {dateFilter === range && <Check size={14} color="#0f172a" />}
+                    {dateFilter === range && <Check size={14} color="#3b82f6" />}
                   </div>
                 ))}
               </div>
             )}
           </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setPostStatusFilter('All posts');
+                setPlatformFilter('All platforms');
+                setDateFilter('All dates');
+              }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '4px',
+                background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6',
+                border: 'none', padding: '7px 12px', borderRadius: '8px',
+                fontSize: '0.8rem', fontWeight: '600', cursor: 'pointer'
+              }}
+            >
+              <X size={13} /> Clear filters
+            </button>
+          )}
           
         </div>
         <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-          {/* Scheduled filter button */}
+          {/* Sort order dropdown */}
           <div style={{ position: 'relative' }}>
             <button 
               onClick={(e) => { e.stopPropagation(); setShowSortDropdown(!showSortDropdown); setShowDateDropdown(false); setShowPostStatusDropdown(false); setShowPlatformDropdown(false); }}
               style={{
                 display: 'flex', alignItems: 'center', gap: '6px',
-                background: sortFilter !== 'Scheduled (new)' ? 'var(--sidebar-bg)' : 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)',
-                padding: '8px 12px', borderRadius: '6px', fontSize: '0.85rem',
-                fontWeight: '500', cursor: 'pointer'
+                background: 'var(--bg-card)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)',
+                padding: '8px 14px', borderRadius: '8px', fontSize: '0.85rem',
+                fontWeight: '600', cursor: 'pointer'
               }}
             >
-              {(sortFilter === 'Scheduled (new)' || sortFilter === 'Scheduled (old)') ? <Clock size={14} style={{ marginRight: '4px' }} /> : null}
+              {(sortFilter === 'Scheduled (new)' || sortFilter === 'Scheduled (old)') ? <Clock size={14} /> : null}
               {sortFilter} <ChevronDown size={14} />
             </button>
             {showSortDropdown && (
               <div style={{
-                position: 'absolute', top: '100%', right: 0, marginTop: '4px',
-                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)', zIndex: 50, minWidth: '180px',
-                padding: '4px 0'
+                position: 'absolute', top: '100%', right: 0, marginTop: '6px',
+                background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '10px',
+                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.12)', zIndex: 50, minWidth: '185px',
+                padding: '4px 0', overflow: 'hidden'
               }}>
                 {['Scheduled (new)', 'Scheduled (old)', 'Recently created', 'Oldest created'].map(opt => (
                   <div 
                     key={opt}
                     onClick={() => { setSortFilter(opt); setShowSortDropdown(false); }}
                     style={{
-                      padding: '8px 16px', fontSize: '0.85rem', cursor: 'pointer',
+                      padding: '9px 14px', fontSize: '0.85rem', cursor: 'pointer',
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                      background: sortFilter === opt ? 'var(--bg-dark)' : 'var(--bg-card)',
-                      color: 'var(--text-main)'
+                      background: sortFilter === opt ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                      color: 'var(--text-main)', fontWeight: sortFilter === opt ? '600' : '500'
                     }}
-                    onMouseOver={(e) => e.currentTarget.style.background = 'var(--sidebar-bg)'}
-                    onMouseOut={(e) => e.currentTarget.style.background = sortFilter === opt ? 'var(--bg-dark)' : 'var(--bg-card)'}
                   >
                     {opt}
-                    {sortFilter === opt && <Check size={14} color="#0f172a" />}
+                    {sortFilter === opt && <Check size={14} color="#3b82f6" />}
                   </div>
                 ))}
               </div>
@@ -2848,44 +2921,68 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
       </div>
 
       {/* Main Content Area: Empty State or Grid */}
-      <div style={{ flex: 1, overflow: 'auto', padding: '0 24px 24px 24px' }}>
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       {visiblePosts.length === 0 ? (
         <div style={{ 
           background: 'var(--bg-card)', 
           border: '1px solid var(--border-subtle)', 
-          borderRadius: '12px', 
-          height: '100%',
-          minHeight: '400px',
+          borderRadius: '16px', 
+          flex: 1,
+          minHeight: '360px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '40px'
+          padding: '32px 20px',
+          textAlign: 'center'
         }}>
           <div style={{ 
-            width: '80px', height: '80px', borderRadius: '50%', background: '#eff6ff', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '24px',
-            boxShadow: '0 8px 16px rgba(124, 58, 237, 0.1)'
+            width: '72px', height: '72px', borderRadius: '50%', background: 'rgba(59, 130, 246, 0.12)', 
+            display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px',
+            boxShadow: '0 8px 18px rgba(59, 130, 246, 0.12)'
           }}>
-            <Sparkles size={36} color="#3b82f6" />
+            <Sparkles size={32} color="#3b82f6" />
           </div>
           
-          <h2 style={{ margin: '0 0 12px 0', fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)' }}>No posts yet</h2>
-          <p style={{ margin: '0 0 32px 0', color: 'var(--text-muted)', fontSize: '1rem' }}>Create your first social media post</p>
+          <h2 style={{ margin: '0 0 8px 0', fontSize: '1.35rem', fontWeight: '800', color: 'var(--text-main)' }}>
+            {hasActiveFilters ? 'No matching posts' : 'No posts yet'}
+          </h2>
+          <p style={{ margin: '0 0 24px 0', color: 'var(--text-muted)', fontSize: '0.95rem' }}>
+            {hasActiveFilters ? 'Try adjusting or clearing your active filters' : 'Create your first social media post'}
+          </p>
           
-          <button onClick={() => setShowCreate(true)} style={{
-            display: 'flex', alignItems: 'center', gap: '8px',
-            background: '#3b82f6', color: 'white', border: 'none',
-            padding: '14px 48px', borderRadius: '8px', fontWeight: '600',
-            fontSize: '1rem', cursor: 'pointer', transition: 'all 0.2s',
-            width: '300px', justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(124, 58, 237, 0.25)'
-          }} onMouseOver={(e) => { e.currentTarget.style.background = '#6d28d9'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 16px rgba(124, 58, 237, 0.35)'; }} onMouseOut={(e) => { e.currentTarget.style.background = '#3b82f6'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 12px rgba(124, 58, 237, 0.25)'; }}>
-            <Plus size={20} /> Create post
-          </button>
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={() => {
+                setPostStatusFilter('All posts');
+                setPlatformFilter('All platforms');
+                setDateFilter('All dates');
+              }}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '8px',
+                background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--border-subtle)',
+                padding: '12px 28px', borderRadius: '10px', fontWeight: '600',
+                fontSize: '0.95rem', cursor: 'pointer', transition: 'all 0.2s'
+              }}
+            >
+              Reset Filters
+            </button>
+          ) : (
+            <button onClick={() => setShowCreate(true)} style={{
+              display: 'flex', alignItems: 'center', gap: '8px',
+              background: '#3b82f6', color: 'white', border: 'none',
+              padding: '13px 32px', borderRadius: '10px', fontWeight: '700',
+              fontSize: '0.95rem', cursor: 'pointer', transition: 'all 0.2s',
+              width: '100%', maxWidth: '240px', justifyContent: 'center',
+              boxShadow: '0 4px 14px rgba(59, 130, 246, 0.28)'
+            }} onMouseOver={(e) => { e.currentTarget.style.background = '#2563eb'; e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 18px rgba(59, 130, 246, 0.38)'; }} onMouseOut={(e) => { e.currentTarget.style.background = '#3b82f6'; e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 14px rgba(59, 130, 246, 0.28)'; }}>
+              <Plus size={18} /> Create post
+            </button>
+          )}
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))', gap: '20px', paddingBottom: '12px' }}>
            {visiblePosts.map(post => {
             let mediaData = { type: post.type || 'image', mediaUrl: post.mediaUrl };
             try {
@@ -2914,9 +3011,9 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               <div
                 key={post._id || post.id}
                 style={{
-                  background: 'var(--bg-card)', borderRadius: '24px', padding: '16px',
-                  border: '1.5px solid #f1f5f9', boxShadow: '0 4px 20px rgba(0,0,0,0.02)',
-                  transition: 'all 0.3s ease', display: 'flex', flexDirection: 'column', gap: '16px'
+                  background: 'var(--bg-card)', borderRadius: '20px', padding: '16px',
+                  border: '1px solid var(--border-subtle)', boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+                  transition: 'all 0.3s ease', display: 'flex', flexDirection: 'column', gap: '14px'
                 }}
               >
                 {/* Media Preview Header */}
@@ -3026,7 +3123,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                 {/* Details Section */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, minWidth: 0 }}>
                   <h4 style={{
-                    fontSize: '0.9rem', fontWeight: '800', color: '#1e1b4b', margin: 0,
+                    fontSize: '0.9rem', fontWeight: '800', color: 'var(--text-main)', margin: 0,
                     display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                     overflow: 'hidden', height: '36px', lineHeight: '1.25'
                   }}>
@@ -3049,7 +3146,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                         {tzData.abbr && (
                           <>
                             <span>•</span>
-                            <span style={{ color: '#3b82f6', background: '#eff6ff', padding: '2px 6px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '800' }}>
+                            <span style={{ color: '#3b82f6', background: 'rgba(59, 130, 246, 0.12)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.7rem', fontWeight: '800' }}>
                               {tzData.abbr}
                             </span>
                           </>
@@ -3066,7 +3163,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                       onClick={() => window.open(mediaData.liveUrl, '_blank')}
                       style={{
                         flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                        padding: '8px 12px', borderRadius: '10px', border: '1px solid #e2e8f0',
+                        padding: '8px 12px', borderRadius: '10px', border: '1px solid var(--border-subtle)',
                         background: 'var(--bg-card)', color: 'var(--text-main)', fontWeight: '700', cursor: 'pointer',
                         transition: 'all 0.2s', fontSize: '0.75rem'
                       }}
@@ -3106,8 +3203,8 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                       }}
                       style={{
                         flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
-                        padding: '8px 12px', borderRadius: '10px', border: '1px solid #eff6ff',
-                        background: '#eff6ff', color: '#3b82f6', fontWeight: '800', cursor: 'pointer',
+                        padding: '8px 12px', borderRadius: '10px', border: '1px solid rgba(59, 130, 246, 0.25)',
+                        background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', fontWeight: '800', cursor: 'pointer',
                         transition: 'all 0.2s', fontSize: '0.75rem'
                       }}
                     >
@@ -3124,11 +3221,11 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                     }}
                     style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      width: '38px', height: '38px', borderRadius: '12px', border: '1px solid #fee2e2',
+                      width: '38px', height: '38px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.25)',
                       background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer',
                       transition: 'all 0.2s'
                     }}
-                    onMouseOver={(e) => e.currentTarget.style.background = '#fef2f2'}
+                    onMouseOver={(e) => e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'}
                     onMouseOut={(e) => e.currentTarget.style.background = 'var(--bg-card)'}
                     title="Cancel/Delete Post"
                   >
@@ -3168,7 +3265,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
             <div style={{ padding: '40px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '32px', flex: 1 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <h3 style={{ fontSize: '1.6rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>Advanced <span style={{ color: '#3b82f6' }}>Automation</span></h3>
+                  <h3 style={{ fontSize: '1.6rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>Advanced <span style={{ color: '#3b82f6' }}>Automation</span></h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
                     <div
                       onClick={() => setCreatedPost({ ...createdPost, automationStatus: createdPost.automationStatus === 'Active' ? 'Paused' : 'Active' })}
@@ -3229,7 +3326,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                     <div style={{ fontSize: '0.65rem', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px' }}>Trigger Post</div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
                       <ImageIcon size={12} color="#3b82f6" />
-                      <span style={{ fontSize: '0.75rem', fontWeight: '900', color: '#1e1b4b' }}>This Post</span>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '900', color: 'var(--text-main)' }}>This Post</span>
                     </div>
                   </div>
 
@@ -3293,12 +3390,12 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               </div>
 
               {/* 1. Follow gate */}
-              <div style={{ background: '#f0fdf4', padding: '24px', borderRadius: '24px', border: '1.5px solid #bbf7d0', boxShadow: '0 4px 20px rgba(0,0,0,0.01)' }}>
+              <div style={{ background: 'rgba(16, 185, 129, 0.08)', padding: '24px', borderRadius: '24px', border: '1.5px solid rgba(16, 185, 129, 0.3)', boxShadow: '0 4px 20px rgba(0,0,0,0.01)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#10b981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: '900' }}>1</div>
                     <div>
-                      <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Require Follow (Recommended)</h4>
+                      <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Require Follow (Recommended)</h4>
                       <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' }}>User must follow you to receive the DM response automatically.</p>
                     </div>
                   </div>
@@ -3309,7 +3406,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                   </div>
                 </div>
 
-                <div style={{ border: '1.5px solid #bbf7d0', borderRadius: '20px', padding: '20px', background: 'var(--bg-card)', marginTop: '16px' }}>
+                <div style={{ border: '1.5px solid rgba(16, 185, 129, 0.35)', borderRadius: '20px', padding: '20px', background: 'var(--bg-card)', marginTop: '16px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <label style={{ fontSize: '0.75rem', fontWeight: '800', color: '#10b981' }}>UNFOLLOWED MESSAGE</label>
                     <button
@@ -3322,16 +3419,16 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                   <textarea
                     value={createdPost.unfollowedResponse}
                     onChange={(e) => setCreatedPost({ ...createdPost, unfollowedResponse: e.target.value })}
-                    style={{ width: '100%', height: '80px', padding: '16px', borderRadius: '16px', border: '1.5px solid #10b981', outline: 'none', fontSize: '0.9rem', resize: 'none', background: 'var(--bg-card)' }}
+                    style={{ width: '100%', height: '80px', padding: '16px', borderRadius: '16px', border: '1.5px solid #10b981', outline: 'none', fontSize: '0.9rem', resize: 'none', background: 'var(--bg-card)', color: 'var(--text-main)' }}
                   />
                 </div>
               </div>
 
               {/* 2. Select a Post */}
-              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
                   <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#3b82f6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: '900' }}>2</div>
-                  <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Select a Post</h4>
+                  <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Select a Post</h4>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontWeight: '800', color: 'var(--text-muted)', fontSize: '0.9rem' }}>Any post</div>
@@ -3342,10 +3439,10 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               </div>
 
               {/* 3. Comment Trigger */}
-              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
                   <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#1e1b4b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: '900' }}>3</div>
-                  <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Comment Trigger</h4>
+                  <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Comment Trigger</h4>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
@@ -3414,12 +3511,12 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               </div>
 
               {/* 4. Opening Message */}
-              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid #cbd5e1', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
+              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid var(--border-subtle)', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#3b82f6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: '900' }}>4</div>
                     <div>
-                      <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Advanced: Opening Message</h4>
+                      <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Advanced: Opening Message</h4>
                       <p style={{ margin: '2px 0 0 0', fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '500' }}>Send a greeting button before the final response.</p>
                     </div>
                   </div>
@@ -3431,12 +3528,12 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                 </div>
 
                 {createdPost.openingMessage && (
-                  <div style={{ border: '1.5px solid #dbeafe', borderRadius: '20px', padding: '20px', background: '#f0f9ff', marginTop: '16px' }}>
+                  <div style={{ border: '1.5px solid rgba(59, 130, 246, 0.3)', borderRadius: '20px', padding: '20px', background: 'rgba(59, 130, 246, 0.08)', marginTop: '16px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                      <label style={{ fontSize: '0.75rem', fontWeight: '800', color: '#0369a1' }}>GREETING TEXT</label>
+                      <label style={{ fontSize: '0.75rem', fontWeight: '800', color: '#3b82f6' }}>GREETING TEXT</label>
                       <button
                         onClick={() => handleAIGenerate('openingMessageText', `Write a friendly Instagram DM greeting message thanking someone for interest and telling them to click the button below to get the link.`)}
-                        style={{ background: 'none', border: 'none', color: '#0369a1', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        style={{ background: 'none', border: 'none', color: '#3b82f6', fontWeight: '800', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px' }}
                       >
                         <Sparkles size={12} /> AI Write
                       </button>
@@ -3444,28 +3541,28 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                     <textarea
                       value={createdPost.openingMessageText || ''}
                       onChange={(e) => setCreatedPost({ ...createdPost, openingMessageText: e.target.value })}
-                      style={{ width: '100%', height: '80px', padding: '16px', borderRadius: '16px', border: '1.5px solid #3b82f6', outline: 'none', fontSize: '0.9rem', resize: 'none', background: 'var(--bg-card)', marginBottom: '16px' }}
+                      style={{ width: '100%', height: '80px', padding: '16px', borderRadius: '16px', border: '1.5px solid #3b82f6', outline: 'none', fontSize: '0.9rem', resize: 'none', background: 'var(--bg-card)', color: 'var(--text-main)', marginBottom: '16px' }}
                     />
 
-                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#0369a1', marginBottom: '8px' }}>BUTTON TEXT</label>
+                    <label style={{ display: 'block', fontSize: '0.75rem', fontWeight: '800', color: '#3b82f6', marginBottom: '8px' }}>BUTTON TEXT</label>
                     <input
                       type="text"
                       value={createdPost.openingMessageButton || ''}
                       onChange={(e) => setCreatedPost({ ...createdPost, openingMessageButton: e.target.value })}
-                      style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1.5px solid #3b82f6', outline: 'none', fontSize: '0.9rem', fontWeight: '800', background: 'var(--bg-card)' }}
+                      style={{ width: '100%', padding: '12px 16px', borderRadius: '12px', border: '1.5px solid #3b82f6', outline: 'none', fontSize: '0.9rem', fontWeight: '800', background: 'var(--bg-card)', color: 'var(--text-main)' }}
                     />
                   </div>
                 )}
               </div>
 
               {/* 5. Send a DM */}
-              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid #cbd5e1', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
+              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid var(--border-subtle)', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px' }}>
                   <div style={{ width: '28px', height: '28px', borderRadius: '8px', background: '#3b82f6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem', fontWeight: '900' }}>5</div>
-                  <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Send a DM</h4>
+                  <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Send a DM</h4>
                 </div>
 
-                <div style={{ border: '1.5px solid #e2e8f0', borderRadius: '20px', padding: '20px' }}>
+                <div style={{ border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#3b82f6' }}>
                       <Send size={14} /> <span style={{ fontSize: '0.8rem', fontWeight: '800' }}>DM Response Text</span>
@@ -3481,10 +3578,10 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                     value={createdPost.autoResponse || ''}
                     onChange={(e) => setCreatedPost({ ...createdPost, autoResponse: e.target.value })}
                     placeholder="Enter your final message here... (e.g. Here is your link!)"
-                    style={{ width: '100%', height: '120px', padding: '16px', borderRadius: '16px', border: 'none', background: 'var(--sidebar-bg)', outline: 'none', fontSize: '0.95rem', resize: 'none' }}
+                    style={{ width: '100%', height: '120px', padding: '16px', borderRadius: '16px', border: '1px solid var(--border-subtle)', background: 'var(--bg-dark)', color: 'var(--text-main)', outline: 'none', fontSize: '0.95rem', resize: 'none' }}
                   />
 
-                  <div style={{ marginTop: '20px', borderTop: '1.5px solid #f1f5f9', paddingTop: '20px' }}>
+                  <div style={{ marginTop: '20px', borderTop: '1.5px solid var(--border-subtle)', paddingTop: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#3b82f6' }}>
                         <LinkIcon size={14} /> <span style={{ fontSize: '0.8rem', fontWeight: '800' }}>Link & Call to Action</span>
@@ -3496,10 +3593,10 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '16px' }}>
                       {(createdPost.buttons || []).map((btn, idx) => (
-                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: 'var(--sidebar-bg)', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
+                        <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px', background: 'var(--bg-dark)', borderRadius: '16px', border: '1.5px solid var(--border-subtle)' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <LinkIcon size={14} color="#3b82f6" />
-                            <span style={{ fontWeight: '800', fontSize: '0.9rem' }}>{btn.text}</span>
+                            <span style={{ fontWeight: '800', fontSize: '0.9rem', color: 'var(--text-main)' }}>{btn.text}</span>
                           </div>
                           <div style={{ display: 'flex', gap: '12px' }}>
                             <Pencil size={16} onClick={() => openEditLinkModal(idx)} style={{ cursor: 'pointer', color: 'var(--text-muted)' }} />
@@ -3518,13 +3615,13 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
               </div>
 
               {/* Public Comment Reply */}
-              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '24px', border: '1.5px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <h4 style={{ margin: 0, fontWeight: '900', color: '#1e1b4b', fontSize: '1rem' }}>Public Comment Reply</h4>
+                  <h4 style={{ margin: 0, fontWeight: '900', color: 'var(--text-main)', fontSize: '1rem' }}>Public Comment Reply</h4>
                 </div>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginBottom: '24px' }}>Grow your audience faster — with smart, hands-free engagement.</p>
 
-                <div style={{ background: '#eff6ff', border: '1.5px solid #ddd6fe', borderRadius: '20px', padding: '24px', marginTop: '20px' }}>
+                <div style={{ background: 'rgba(59, 130, 246, 0.08)', border: '1.5px solid rgba(59, 130, 246, 0.25)', borderRadius: '20px', padding: '24px', marginTop: '20px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                     <label style={{ fontSize: '0.8rem', fontWeight: '900', color: '#3b82f6', textTransform: 'uppercase' }}>PUBLIC COMMENT REPLY (RECOMMENDED)</label>
                     <button
@@ -3540,7 +3637,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                       value={createdPost.publicReply || ''}
                       onChange={(e) => setCreatedPost({ ...createdPost, publicReply: e.target.value })}
                       placeholder="e.g. Check your DMs! 🚀"
-                      style={{ width: '100%', padding: '16px 50px 16px 16px', borderRadius: '16px', border: '1.5px solid #ddd6fe', outline: 'none', fontSize: '0.95rem', fontWeight: '600', background: 'var(--bg-card)' }}
+                      style={{ width: '100%', padding: '16px 50px 16px 16px', borderRadius: '16px', border: '1.5px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', fontWeight: '600', background: 'var(--bg-card)', color: 'var(--text-main)' }}
                     />
                   </div>
                 </div>
@@ -3552,7 +3649,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                   right: 0,
                   background: 'var(--bg-card)',
                   padding: '24px 0 0 0',
-                  borderTop: '1.5px solid #f1f5f9',
+                  borderTop: '1.5px solid var(--border-subtle)',
                   marginTop: '20px',
                   zIndex: 10
                 }}>
@@ -3607,7 +3704,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
             boxShadow: '0 30px 70px rgba(0,0,0,0.3)', animation: 'modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-              <h3 style={{ fontSize: '1.4rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>{editingLinkIndex !== null ? 'Edit Button' : 'Add Link Button'}</h3>
+              <h3 style={{ fontSize: '1.4rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>{editingLinkIndex !== null ? 'Edit Button' : 'Add Link Button'}</h3>
               <button onClick={() => setShowLinkModal(false)} style={{ background: 'var(--bg-dark)', border: 'none', borderRadius: '10px', padding: '8px', cursor: 'pointer', color: 'var(--text-muted)' }}>
                 <X size={20} />
               </button>
@@ -3619,7 +3716,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                 value={tempLinkTitle}
                 onChange={(e) => setTempLinkTitle(e.target.value)}
                 placeholder="e.g. Visit Website"
-                style={{ width: '100%', padding: '16px', borderRadius: '16px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '1rem', fontWeight: '600' }}
+                style={{ width: '100%', padding: '16px', borderRadius: '16px', border: '1.5px solid var(--border-subtle)', background: 'var(--bg-dark)', color: 'var(--text-main)', outline: 'none', fontSize: '1rem', fontWeight: '600', boxSizing: 'border-box' }}
               />
             </div>
 
@@ -3629,7 +3726,7 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
                 value={tempLinkUrl}
                 onChange={(e) => setTempLinkUrl(e.target.value)}
                 placeholder="https://..."
-                style={{ width: '100%', padding: '16px', borderRadius: '16px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '1rem', fontWeight: '600', color: '#3b82f6' }}
+                style={{ width: '100%', padding: '16px', borderRadius: '16px', border: '1.5px solid var(--border-subtle)', background: 'var(--bg-dark)', outline: 'none', fontSize: '1rem', fontWeight: '600', color: '#3b82f6', boxSizing: 'border-box' }}
               />
             </div>
 
@@ -3673,16 +3770,16 @@ const platformList = newPost.platforms || (newPost.platform ? [newPost.platform]
           >
             <div style={{
               width: '64px', height: '64px', borderRadius: '50%',
-              background: '#eff6ff', display: 'flex', alignItems: 'center',
+              background: 'rgba(59, 130, 246, 0.12)', display: 'flex', alignItems: 'center',
               justifyContent: 'center', margin: '0 auto 20px auto'
             }}>
               <Trash2 size={28} color="#3b82f6" />
             </div>
-            <h3 style={{ fontSize: '1.3rem', fontWeight: '900', color: '#1e1b4b', margin: '0 0 10px 0' }}>
-              Delete Scheduled Post?
+            <h3 style={{ fontSize: '1.3rem', fontWeight: '900', color: 'var(--text-main)', margin: '0 0 10px 0' }}>
+              Delete Post?
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: '500', margin: '0 0 28px 0', lineHeight: '1.5' }}>
-              This will permanently cancel and remove this scheduled post. This action cannot be undone.
+              This will permanently cancel and remove this post. This action cannot be undone.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <button

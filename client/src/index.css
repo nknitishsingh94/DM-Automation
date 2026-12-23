@@ -3450,7 +3450,8 @@ img, video, iframe {
 .page-container:has(.settings-header),
 .page-container:has(.editor-shell),
 .page-container:has(.flowbuilder-shell),
-.page-container:has(.universal-triggers-shell) {
+.page-container:has(.universal-triggers-shell),
+.page-container:has(.scheduling-shell) {
   padding: 0 !important;
 }
 

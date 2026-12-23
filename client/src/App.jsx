@@ -753,7 +753,7 @@ function TopBar() {
       case '/ai-studio': return 'AI Studio';
       case '/forms': return 'Forms';
       case '/broadcasts': return 'Broadcasts';
-      case '/scheduling': return 'Scheduling';
+      case '/scheduling': return 'Post';
       case '/hub': return 'Hub';
       case '/developer': return 'API Keys';
       case '/workplace': return 'Workplace';
