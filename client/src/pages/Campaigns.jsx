@@ -480,7 +480,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
         </div>
       )}
 
-      {filteredCampaigns.length > 0 ? (
+      {filteredCampaigns.length > 0 && (
         <div style={{ marginTop: '16px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
             {filteredCampaigns.map((campaign) => {
@@ -694,47 +694,10 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
             })}
           </div>
         </div>
-      ) : (
-        <div style={{ 
-          textAlign: 'center', 
-          padding: '80px 20px', 
-          background: 'var(--bg-card)', 
-          borderRadius: '24px', 
-          border: '1.5px dashed #e2e8f0',
-          boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)',
-          marginTop: '20px',
-          marginBottom: '40px'
-        }}>
-          <div style={{ 
-            width: '64px', height: '64px', borderRadius: '50%', background: '#f5f3ff', 
-            display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px'
-          }}>
-            <Zap size={28} color='var(--accent-color)' />
-          </div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px' }}>No Automations Found</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', maxWidth: '400px', margin: '0 auto 20px', lineHeight: '1.5' }}>
-            You haven't set up any automation rules yet. Start converting comments and DMs into leads with our pre-built templates.
-          </p>
-          <button
-            onClick={() => navigate(location.pathname + '?openTemplates=true')}
-            style={{
-              background: 'linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%)',
-              color: 'white',
-              border: 'none',
-              padding: '12px 24px',
-              borderRadius: '10px',
-              fontWeight: '700',
-              cursor: 'pointer',
-              boxShadow: '0 4px 12px rgba(124, 58, 237, 0.2)'
-            }}
-          >
-            Create Your First Automation
-          </button>
-        </div>
       )}
 
       {flows.length > 0 && (
-        <div style={{ marginTop: '64px' }}>
+        <div style={{ marginTop: filteredCampaigns.length > 0 ? '64px' : '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <Zap size={28} color="#d946ef" />
