@@ -44,20 +44,38 @@ const MessageNode = ({ data }) => (
       
       {data.buttons && data.buttons.length > 0 && (
         <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {data.buttons.map(btn => (
-            <div key={btn.id} style={{ position: 'relative', border: '1px solid #3b82f6', padding: '10px', borderRadius: '8px', textAlign: 'center', fontSize: '13px', fontWeight: '700', color: '#3b82f6', background: 'var(--sidebar-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', width: '100%', boxSizing: 'border-box' }}>
-              <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', flex: 1 }}>{btn.text}</span>
-              {btn.type === 'url' && <LinkIcon size={14} color="#3b82f6" style={{ flexShrink: 0 }} />}
-              <Handle type="source" position={Position.Right} id={btn.id} style={{ background: '#3b82f6', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
-            </div>
-          ))}
+          {data.buttons.map(btn => {
+            const missingUrl = btn.type === 'url' && (!btn.url || !btn.url.trim() || /^https?:\/\/?$/i.test(btn.url.trim()));
+            return (
+              <div key={btn.id} style={{ position: 'relative', border: `1px solid ${missingUrl ? '#f59e0b' : '#3b82f6'}`, padding: '10px', borderRadius: '8px', textAlign: 'center', fontSize: '13px', fontWeight: '700', color: missingUrl ? '#d97706' : '#3b82f6', background: 'var(--sidebar-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', width: '100%', boxSizing: 'border-box' }}>
+                <span style={{ whiteSpace: 'normal', wordBreak: 'break-word', flex: 1 }}>{btn.text}</span>
+                {missingUrl && <span style={{ fontSize: '10px', fontWeight: '700', background: '#fef3c7', color: '#b45309', padding: '2px 6px', borderRadius: '4px' }}>Set URL</span>}
+                {btn.type === 'url' && <LinkIcon size={14} color={missingUrl ? '#d97706' : '#3b82f6'} style={{ flexShrink: 0 }} />}
+                <Handle type="source" position={Position.Right} id={btn.id} style={{ background: '#3b82f6', width: '10px', height: '10px', right: '-5px', border: '2px solid white' }} />
+              </div>
+            );
+          })}
         </div>
       )}
 
       {data.waitAction && (
-        <div style={{ margin: '0 12px 12px', padding: '10px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ color: '#3b82f6' }}>⏱️</div>
-          <span style={{ fontSize: '12px', color: '#1e3a8a', fontWeight: '600' }}>{data.waitAction}</span>
+        <div style={{ margin: '0 12px 12px', padding: '10px', border: '1px solid #bfdbfe', borderRadius: '8px', background: '#eff6ff', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ color: '#3b82f6' }}>⏱️</div>
+            <span style={{ fontSize: '12px', color: '#1e3a8a', fontWeight: '600' }}>{data.waitAction}</span>
+          </div>
+          {(data.captureField === 'email' || data.syncToCrm) && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '10px', fontWeight: '700', background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '999px' }}>
+                CRM Email Sync
+              </span>
+              {data.crmTag && (
+                <span style={{ fontSize: '10px', fontWeight: '600', background: '#ede9fe', color: '#6d28d9', padding: '2px 8px', borderRadius: '999px' }}>
+                  Tag: {data.crmTag}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -111,6 +129,11 @@ const TriggerNode = ({ data }) => (
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', paddingLeft: '22px' }}>{trigger.subtext}</div>
               </div>
             ))}
+            {data.keyword && (
+              <div style={{ fontSize: '11px', fontWeight: '700', color: '#4f46e5', background: '#eef2ff', padding: '6px 10px', borderRadius: '6px' }}>
+                Keywords: {data.keyword}
+              </div>
+            )}
           </div>
         ) : (
           <div style={{ padding: '10px', background: 'var(--sidebar-bg)', borderRadius: '8px', border: '1px solid var(--border-subtle)' }}>
@@ -267,9 +290,10 @@ export default function FlowBuilder() {
       });
       const data = await res.json();
       
-      if (res.ok && data.generatedText) {
-        if (type === 'message') updateNodeData('text', data.generatedText);
-        if (type === 'keywords') updateNodeData('keyword', (selectedNode.data.keyword ? selectedNode.data.keyword + ', ' : '') + data.generatedText);
+      const generated = data.generatedText || data.response;
+      if (res.ok && generated) {
+        if (type === 'message') updateNodeData('text', generated);
+        if (type === 'keywords') updateNodeData('keyword', (selectedNode.data.keyword ? selectedNode.data.keyword + ', ' : '') + generated);
         notify("AI generation successful!", "success");
       } else {
         notify(data.error || "AI generation failed.", "error");
@@ -301,10 +325,11 @@ export default function FlowBuilder() {
       const res = await fetch(`${API_BASE_URL}/api/flows/${id}`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
+      if (!res.ok) return;
       const data = await res.json();
-      setFlowName(data.name);
-      setNodes(data.nodes || []);
-      setEdges(data.edges || []);
+      setFlowName(data.name || 'Automation Flow');
+      setNodes(Array.isArray(data.nodes) ? data.nodes : []);
+      setEdges(Array.isArray(data.edges) ? data.edges : []);
     } catch (err) {
       console.error("Error loading flow:", err);
     }
@@ -318,7 +343,10 @@ export default function FlowBuilder() {
 
     try {
       const triggerNode = nodes.find(n => n.type === 'trigger');
-      const triggerKW = triggerNode?.data?.keyword || '';
+      const triggerKW = (triggerNode?.data?.keyword || '').trim();
+      if (!triggerKW) {
+        notify("Please enter a Target Keyword on the Trigger node so the automation knows when to fire.", "warning");
+      }
 
       const res = await fetch(url, {
         method,
@@ -336,8 +364,16 @@ export default function FlowBuilder() {
       });
       if (res.ok) {
         const saved = await res.json();
-        notify("Flow published successfully!", "success");
-        if (id === 'new') navigate(`/flow-builder/${saved._id}`);
+        const hasUnsetUrlBtn = nodes.some(n =>
+          (n.data?.buttons || []).some(b => b.type === 'url' && (!b.url || !b.url.trim() || /^https?:\/\/?$/i.test(b.url.trim())))
+        );
+        notify(
+          hasUnsetUrlBtn
+            ? "Flow published! Tip: click Send Message #2 to add your link URL to the button."
+            : "Flow published successfully!",
+          "success"
+        );
+        if (id === 'new') navigate(`/flow-builder/${saved._id || saved.id}`);
       } else {
         notify("Failed to publish flow", "error");
       }
@@ -606,6 +642,73 @@ export default function FlowBuilder() {
                       </button>
                     )}
                   </div>
+
+                  <div style={{ marginTop: '20px', padding: '14px', borderRadius: '10px', border: '1px solid var(--border-subtle)', background: 'var(--sidebar-bg)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <div>
+                        <div style={{ fontSize: '12px', fontWeight: '700', color: 'var(--text-main)' }}>Collect Email & Sync CRM</div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Wait for user email reply and save to Contacts CRM</div>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={selectedNode.data.captureField === 'email' || (typeof selectedNode.data.waitAction === 'string' && selectedNode.data.waitAction.toLowerCase().includes('email'))}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          setNodes(nds => nds.map(n => n.id === selectedNode.id ? {
+                            ...n,
+                            data: {
+                              ...n.data,
+                              captureField: enabled ? 'email' : '',
+                              syncToCrm: enabled,
+                              waitAction: enabled ? (n.data.waitAction || 'Waiting for Email from contact...') : '',
+                              crmTag: enabled ? (n.data.crmTag || 'Email Lead') : n.data.crmTag
+                            }
+                          } : n));
+                          setSelectedNode(prev => ({
+                            ...prev,
+                            data: {
+                              ...prev.data,
+                              captureField: enabled ? 'email' : '',
+                              syncToCrm: enabled,
+                              waitAction: enabled ? (prev.data.waitAction || 'Waiting for Email from contact...') : '',
+                              crmTag: enabled ? (prev.data.crmTag || 'Email Lead') : prev.data.crmTag
+                            }
+                          }));
+                        }}
+                        style={{ width: '16px', height: '16px', accentColor: '#10b981', cursor: 'pointer' }}
+                      />
+                    </div>
+
+                    {(selectedNode.data.captureField === 'email' || (typeof selectedNode.data.waitAction === 'string' && selectedNode.data.waitAction.toLowerCase().includes('email'))) && (
+                      <>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>CRM Tag</label>
+                          <StableInput
+                            value={selectedNode.data.crmTag || 'Email Lead'}
+                            onChange={(val) => updateNodeData('crmTag', val)}
+                            placeholder="e.g. Email Lead"
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>Invalid Email Retry Prompt</label>
+                          <StableInput
+                            value={selectedNode.data.invalidReplyText || ''}
+                            onChange={(val) => updateNodeData('invalidReplyText', val)}
+                            placeholder="Please enter a valid email address..."
+                            isTextArea={true}
+                          />
+                        </div>
+                        <div>
+                          <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>External CRM Webhook URL (Optional)</label>
+                          <StableInput
+                            value={selectedNode.data.crmWebhookUrl || ''}
+                            onChange={(val) => updateNodeData('crmWebhookUrl', val)}
+                            placeholder="https://hooks.zapier.com/... or Make/CRM webhook"
+                          />
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </>
               )}
 
@@ -634,7 +737,9 @@ export default function FlowBuilder() {
 
               <button 
                 onClick={() => {
-                  setNodes(nds => nds.filter(n => n.id !== selectedNode.id));
+                  const nodeId = selectedNode.id;
+                  setNodes(nds => nds.filter(n => n.id !== nodeId));
+                  setEdges(eds => eds.filter(e => e.source !== nodeId && e.target !== nodeId));
                   setSelectedNode(null);
                 }}
                 style={{ marginTop: '24px', width: '100%', padding: '12px', borderRadius: '8px', border: '1px solid #fee2e2', color: '#ef4444', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', cursor: 'pointer' }}

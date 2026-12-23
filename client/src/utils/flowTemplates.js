@@ -27,9 +27,12 @@ export const getTemplateData = (templateId) => {
             position: { x: 50, y: 200 }, 
             data: { 
               title: "When...", 
+              text: "User sends DM or comments keyword",
+              keyword: "ebook, email",
+              publicReplyText: "Check your DMs! 📩 I just sent you a message.",
               triggers: [
-                { title: 'User sends a message', subtext: 'Message contains ebook' },
-                { title: 'User comments on your Post or Reel', subtext: 'Post or Reel Comments #6' }
+                { title: 'User sends a message', subtext: 'Message contains ebook or email' },
+                { title: 'User comments on your Post or Reel', subtext: 'Comments trigger DM email capture' }
               ] 
             } 
           },
@@ -41,6 +44,11 @@ export const getTemplateData = (templateId) => {
               title: "Instagram\nSend Message", 
               text: "Hi! Thanks for reaching out 👋\n\nWe are excited you are interested in our content and the ebook, and we would LOVE to send you more!\n\nTo get a free ebook, please leave us your email below 👇", 
               waitAction: "Waiting for Email from contact...",
+              captureField: "email",
+              syncToCrm: true,
+              crmTag: "Email Lead",
+              crmWebhookUrl: "",
+              invalidReplyText: "That doesn't look like a valid email address 😅 Please reply with a valid email (e.g. name@example.com) so we can send your ebook! 📧",
               customHandles: [
                 {id: 'action', text: 'Action on reply', color: '#f59e0b'}, 
                 {id: 'no_response', text: 'If contact has not responded', color: '#ef4444'}, 
@@ -54,8 +62,8 @@ export const getTemplateData = (templateId) => {
             position: { x: 950, y: 50 }, 
             data: { 
               title: "Instagram\nSend Message #2", 
-              text: "Awesome!\n\nYou are all set.\n\nClick the link to grab your ebook 👇🚀", 
-              buttons: [{id: 'b1', text: 'Grab the book! 📦', type: 'url'}] 
+              text: "Awesome! Your email {{email}} has been saved to our CRM 🎉\n\nYou are all set.\n\nClick the link to grab your ebook 👇🚀", 
+              buttons: [{id: 'b1', text: 'Grab the book! 📦', type: 'url', url: ''}] 
             } 
           },
           { 
@@ -66,6 +74,9 @@ export const getTemplateData = (templateId) => {
               title: "Instagram\nSend Message #3", 
               text: "Hi! Are you still here? 💙\n\nIf you are still interested in getting a free ebook, please leave us your email below 👇",
               waitAction: "Waiting for Email from contact...",
+              captureField: "email",
+              syncToCrm: true,
+              crmTag: "Email Lead",
               customHandles: [
                 {id: 'action', text: 'Action on reply', color: '#f59e0b', disabled: true}, 
                 {id: 'no_response', text: 'If contact has not responded', color: '#ef4444', disabled: true}

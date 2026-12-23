@@ -85,6 +85,10 @@ export default function AutomationEditor() {
   const [triggerOnStories, setTriggerOnStories] = useState(template === 'stories');
   const [previewMode, setPreviewMode] = useState(template === 'comments' ? 'comment' : 'dm');
   const [isAI, setIsAI] = useState(false);
+  const [collectEmail, setCollectEmail] = useState(template === 'grow_email_list');
+  const [crmTag, setCrmTag] = useState('Email Lead');
+  const [emailSuccessResponse, setEmailSuccessResponse] = useState("Awesome! Your email {{email}} has been saved to our CRM 🎉");
+  const [crmWebhookUrl, setCrmWebhookUrl] = useState('');
   const [loadingEdit, setLoadingEdit] = useState(!!id && id !== 'new');
   const [isEditMode, setIsEditMode] = useState(!!id && id !== 'new');
 
@@ -194,7 +198,11 @@ export default function AutomationEditor() {
         setTriggerOnStories(false);
         setAnyStory(true);
         setPreviewMode('dm');
-        setKeywords(['SUBSCRIBE', 'EMAIL', 'JOIN']);
+        setRequireFollow(false);
+        setCollectEmail(true);
+        setCrmTag('Email Lead');
+        setEmailSuccessResponse("Awesome! Your email {{email}} has been saved to our CRM 🎉");
+        setKeywords(['SUBSCRIBE', 'EMAIL', 'JOIN', 'EBOOK']);
         setMessage("Thanks for your interest! Drop your email below and we'll send you exclusive updates 📧");
       } else if (template === 'go_to_whatsapp') {
         setName('Move to WhatsApp');
@@ -300,6 +308,10 @@ export default function AutomationEditor() {
               setTriggerOnComments(true);
             }
             if (data.isAI !== undefined) setIsAI(data.isAI);
+            if (data.collectEmail !== undefined) setCollectEmail(data.collectEmail);
+            if (data.crmTag) setCrmTag(data.crmTag);
+            if (data.emailSuccessResponse) setEmailSuccessResponse(data.emailSuccessResponse);
+            if (data.crmWebhookUrl) setCrmWebhookUrl(data.crmWebhookUrl);
             if (data.isAnyPost !== undefined) setAnyStory(data.isAnyPost);
             if (data.postId) setSelectedContentId(data.postId);
           }
@@ -538,6 +550,10 @@ export default function AutomationEditor() {
           triggerOnStories,
           isUniversal: isUniversal,
           isAI: isAI,
+          collectEmail: collectEmail,
+          crmTag: crmTag,
+          emailSuccessResponse: emailSuccessResponse,
+          crmWebhookUrl: crmWebhookUrl,
           mediaUrl: template === 'send_affiliate_links' && finalCarouselItems.length > 0 ? JSON.stringify({ type: 'carousel', items: finalCarouselItems }) : '',
           status: 'Active'
         })
@@ -1699,6 +1715,64 @@ export default function AutomationEditor() {
                           </button>
                         )}
                       </div>
+                    </div>
+
+                    {/* Collect Email & CRM Sync */}
+                    <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '14px', marginTop: '14px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: collectEmail ? '12px' : '0' }}>
+                        <div>
+                          <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#065f46' }}>Collect Email & Sync CRM</div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Wait for user email reply and save to Contacts CRM</div>
+                        </div>
+                        <div
+                          onClick={() => setCollectEmail(!collectEmail)}
+                          style={{
+                            width: '40px', height: '22px', borderRadius: '11px',
+                            background: collectEmail ? '#10b981' : 'var(--border-subtle)',
+                            position: 'relative', cursor: 'pointer', transition: 'all 0.3s'
+                          }}
+                        >
+                          <div style={{
+                            width: '16px', height: '16px', borderRadius: '50%', background: 'var(--bg-card)',
+                            position: 'absolute', top: '3px', left: collectEmail ? '21px' : '3px', transition: 'all 0.3s'
+                          }}></div>
+                        </div>
+                      </div>
+                      {collectEmail && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px', borderRadius: '10px', background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#065f46', marginBottom: '4px' }}>CONFIRMATION MESSAGE (SENT AFTER EMAIL IS SAVED)</label>
+                            <textarea
+                              value={emailSuccessResponse}
+                              onChange={(e) => setEmailSuccessResponse(e.target.value)}
+                              placeholder="Awesome! Your email {{email}} has been saved to our CRM 🎉"
+                              style={{ width: '100%', height: '56px', padding: '8px', borderRadius: '8px', border: '1px solid #86efac', outline: 'none', fontSize: '0.8rem', resize: 'none', background: 'var(--bg-card)' }}
+                            />
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <div style={{ flex: 1 }}>
+                              <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#065f46', marginBottom: '4px' }}>CRM TAG</label>
+                              <input
+                                type="text"
+                                value={crmTag}
+                                onChange={(e) => setCrmTag(e.target.value)}
+                                placeholder="Email Lead"
+                                style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #86efac', outline: 'none', fontSize: '0.8rem', background: 'var(--bg-card)', boxSizing: 'border-box' }}
+                              />
+                            </div>
+                            <div style={{ flex: 2 }}>
+                              <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '800', color: '#065f46', marginBottom: '4px' }}>EXTERNAL CRM WEBHOOK (OPTIONAL)</label>
+                              <input
+                                type="url"
+                                value={crmWebhookUrl}
+                                onChange={(e) => setCrmWebhookUrl(e.target.value)}
+                                placeholder="https://hooks.zapier.com/..."
+                                style={{ width: '100%', padding: '8px', borderRadius: '8px', border: '1px solid #86efac', outline: 'none', fontSize: '0.8rem', background: 'var(--bg-card)', boxSizing: 'border-box' }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Search, ChevronLeft, MessageCircle, Activity, Instagram, Facebook, Phone, Tag, StickyNote, Plus, X, Filter, Users } from 'lucide-react';
+import { Search, ChevronLeft, MessageCircle, Activity, Instagram, Facebook, Phone, Tag, StickyNote, Plus, X, Filter, Users, Mail, Download } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import LoadingSpinner from '../components/LoadingSpinner';
 
@@ -14,6 +14,7 @@ export default function Audiences() {
   
   const [tagInput, setTagInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
+  const [emailInput, setEmailInput] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
 
   const fetchContactsData = async () => {
@@ -64,6 +65,7 @@ export default function Audiences() {
     if (selectedContact) {
       fetchContactHistory(selectedContact.chatId);
       setNoteInput(selectedContact.notes || '');
+      setEmailInput(selectedContact.email || '');
     } else {
       setMessages([]);
     }
@@ -113,6 +115,7 @@ export default function Audiences() {
   useEffect(() => {
     if (selectedContact) {
       setNoteInput(selectedContact.notes || '');
+      setEmailInput(selectedContact.email || '');
     }
   }, [selectedContact?._id]);
 
@@ -120,17 +123,48 @@ export default function Audiences() {
     if (!c) return false;
     const name = String(c.name || '');
     const chatId = String(c.chatId || '');
-    const matchesSearch = name.toLowerCase().includes(String(searchTerm || '').toLowerCase()) || 
-                          chatId.toLowerCase().includes(String(searchTerm || '').toLowerCase());
+    const email = String(c.email || '');
+    const notes = String(c.notes || '');
+    const q = String(searchTerm || '').toLowerCase();
+    const matchesSearch = name.toLowerCase().includes(q) || 
+                          chatId.toLowerCase().includes(q) ||
+                          email.toLowerCase().includes(q) ||
+                          notes.toLowerCase().includes(q);
     const matchesTag = selectedTagFilter === 'All' || (c.tags && c.tags.includes(selectedTagFilter));
     return matchesSearch && matchesTag;
   });
 
-  const allAvailableTags = [...new Set(contacts.flatMap(c => c.tags))];
+  const exportEmailsCSV = () => {
+    const emailContacts = filteredContacts.filter(c => c.email);
+    if (emailContacts.length === 0) return;
+    const csvRows = [
+      ['Name', 'Email', 'Platform', 'Chat ID', 'Tags', 'Last Active'].join(','),
+      ...emailContacts.map(c => [
+        `"${String(c.name || '').replace(/"/g, '""')}"`,
+        `"${String(c.email || '').replace(/"/g, '""')}"`,
+        `"${String(c.platform || 'instagram').replace(/"/g, '""')}"`,
+        `"${String(c.chatId || '').replace(/"/g, '""')}"`,
+        `"${(Array.isArray(c.tags) ? c.tags.join('; ') : '').replace(/"/g, '""')}"`,
+        `"${c.lastActive ? new Date(c.lastActive).toISOString() : ''}"`
+      ].join(','))
+    ];
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `crm_email_leads_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const allAvailableTags = [...new Set(contacts.flatMap(c => Array.isArray(c.tags) ? c.tags : []))];
 
   const getTagColor = (tag) => {
     const colors = {
       'Lead': { bg: '#fff7ed', text: '#c2410c', border: '#ffedd5' },
+      'Email Lead': { bg: '#ecfdf5', text: '#047857', border: '#a7f3d0' },
       'Customer': { bg: '#f0fdf4', text: '#15803d', border: '#dcfce7' },
       'VIP': { bg: '#faf5ff', text: '#7e22ce', border: '#f3e8ff' },
       'Spam': { bg: '#fef2f2', text: '#b91c1c', border: '#fee2e2' },
@@ -151,8 +185,6 @@ export default function Audiences() {
   if (loading) return <LoadingSpinner />;
 
   if (selectedContact) {
-    const userMessages = allMessages.filter(m => m.chatId === selectedContact.chatId).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)).slice(0, 50);
-
     return (
       <div style={{ width: '100%', maxWidth: 'none', animation: 'fadeIn 0.3s ease-out' }}>
         <button 
@@ -178,7 +210,12 @@ export default function Audiences() {
                   <h2 style={{ fontSize: '1.6rem', fontWeight: '700', margin: 0 }}>{selectedContact?.name || selectedContact?.chatId || 'Unknown'}</h2>
                   {getPlatformIcon(selectedContact.platform)}
                 </div>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '12px' }}>ID: {selectedContact.chatId}</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: selectedContact.email ? '6px' : '12px' }}>ID: {selectedContact.chatId}</p>
+                {selectedContact.email && (
+                  <p style={{ color: '#059669', fontSize: '0.9rem', fontWeight: '600', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <Mail size={14} /> {selectedContact.email}
+                  </p>
+                )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {(selectedContact?.tags || []).map(tag => (
                     <span 
@@ -289,6 +326,29 @@ export default function Audiences() {
               </div>
             </div>
 
+            {/* Email CRM Field Card */}
+            <div className="table-card" style={{ padding: '20px' }}>
+              <h4 style={{ margin: '0 0 12px', fontSize: '0.95rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Mail size={18} color="#10b981" /> CRM Email
+              </h4>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="email"
+                  placeholder="name@example.com"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  style={{ flex: 1, padding: '8px 12px', border: '1px solid var(--border-subtle)', borderRadius: '8px', fontSize: '0.85rem', outline: 'none' }}
+                />
+                <button
+                  onClick={() => handleUpdateContact({ email: emailInput.trim() })}
+                  disabled={isUpdating}
+                  style={{ background: '#10b981', color: 'white', border: 'none', padding: '8px 14px', borderRadius: '8px', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer' }}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+
             {/* Notes Card */}
             <div className="table-card" style={{ padding: '20px' }}>
               <h4 style={{ margin: '0 0 16px', fontSize: '0.95rem', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -346,7 +406,7 @@ export default function Audiences() {
           <Search size={20} style={{ color: '#8b5cf6', marginRight: '16px' }} />
           <input 
             type="text" 
-            placeholder="Search by name, ID, or private notes..." 
+            placeholder="Search by name, email, ID, or private notes..." 
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             style={{ width: '100%', padding: '0', background: 'transparent', border: 'none', outline: 'none', fontSize: '1rem', color: 'var(--text-main)', fontWeight: '500' }}
@@ -365,6 +425,14 @@ export default function Audiences() {
             {allAvailableTags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
           </select>
         </div>
+        {contacts.some(c => c.email) && (
+          <button
+            onClick={exportEmailsCSV}
+            style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', color: '#047857', borderRadius: '18px', padding: '14px 20px', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: '700', fontSize: '0.9rem', cursor: 'pointer' }}
+          >
+            <Download size={18} /> Export Emails ({filteredContacts.filter(c => c.email).length})
+          </button>
+        )}
       </div>
 
       {/* Premium Data Table Container */}
@@ -427,6 +495,11 @@ export default function Audiences() {
                      </div>
                      <div>
                        <div style={{ fontWeight: '800', color: 'var(--text-main)', fontSize: '1.05rem', marginBottom: '4px' }}>{contact?.name || contact?.chatId || 'Unknown'}</div>
+                       {contact.email && (
+                         <div style={{ fontSize: '0.82rem', color: '#059669', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+                           <Mail size={12} /> {contact.email}
+                         </div>
+                       )}
                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
                          {getPlatformIcon(contact.platform)} <span style={{ textTransform: 'capitalize' }}>{contact.platform}</span>
                        </div>
