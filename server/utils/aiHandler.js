@@ -5,9 +5,11 @@ import Settings from '../models/Settings.js';
  * Centralized AI Response Generator
  * @param {string} userId - ID of the user owning the bot
  * @param {string} userMessage - The text received from the customer
+ * @param {string|null} workspaceId - Optional workspace ID
+ * @param {Object|null} overrideSettings - Optional unsaved UI settings for live testing
  * @returns {Promise<string>} - The AI generated response text
  */
-export const generateAIResponse = async (userId, userMessage, workspaceId = null) => {
+export const generateAIResponse = async (userId, userMessage, workspaceId = null, overrideSettings = null) => {
   const dotenvModule = await import('dotenv');
   dotenvModule.default.config();
 
@@ -17,7 +19,10 @@ export const generateAIResponse = async (userId, userMessage, workspaceId = null
   }
 
   try {
-    const userSettings = await Settings.findOne(settingsQuery);
+    const dbSettings = await Settings.findOne(settingsQuery);
+    const userSettings = overrideSettings && typeof overrideSettings === 'object'
+      ? { ...(dbSettings?.toObject ? dbSettings.toObject() : (dbSettings || {})), ...overrideSettings }
+      : dbSettings;
     
     const groqKey = process.env.GROQ_API_KEY;
     const openaiKey = process.env.OPENAI_API_KEY;
@@ -25,15 +30,16 @@ export const generateAIResponse = async (userId, userMessage, workspaceId = null
 
     console.log(`🔍 AI DEBUG: Groq:${!!groqKey}, OpenAI:${!!openaiKey}, Gemini:${!!geminiKey}`);
 
-    if (!groqKey && !openaiKey) {
+    const aiName = (userSettings?.aiName || "Zen Assistant").trim() || "Zen Assistant";
+    const aiTone = (userSettings?.aiTone || "friendly and concise").trim() || "friendly and concise";
+    const aiKnowledgeBase = (userSettings?.aiKnowledgeBase || "You are an AI helpful assistant.").trim() || "You are an AI helpful assistant.";
+    const parsedTemp = Number(userSettings?.aiTemperature);
+    const aiTemperature = Number.isFinite(parsedTemp) ? Math.min(1, Math.max(0, parsedTemp)) : 0.7;
+
+    if (!geminiKey && !groqKey && !openaiKey) {
       console.warn("⚠️ No AI API Keys configured in env.");
       return userSettings?.aiFallbackMessage || "I'm currently in limited mode, please contact support.";
     }
-
-    const aiName = userSettings?.aiName || "Zen Assistant";
-    const aiTone = userSettings?.aiTone || "friendly and concise";
-    const aiKnowledgeBase = userSettings?.aiKnowledgeBase || "You are an AI helpful assistant.";
-    const aiTemperature = userSettings?.aiTemperature !== undefined ? userSettings.aiTemperature : 0.7;
 
 
     const callOpenAI = async (client, modelName) => {
@@ -52,12 +58,12 @@ export const generateAIResponse = async (userId, userMessage, workspaceId = null
     const callGemini = async () => {
       const axios = (await import('axios')).default;
       try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey.trim()}`;
         const response = await axios.post(url, {
           contents: [{
               parts: [{ text: `System Instructions: You are ${aiName}. Tone: ${aiTone}.\nSTRICT INSTRUCTION: You must answer based ONLY on the following knowledge base: ${aiKnowledgeBase}.\nDo NOT hallucinate or answer questions outside this knowledge base. If the user asks something unrelated, reply politely that you can only assist with business-related inquiries. Keep replies very short and human-like.\nUser: ${userMessage}` }]
           }],
-          generationConfig: { temperature: Number(aiTemperature) || 0.7, maxOutputTokens: 350 }
+          generationConfig: { temperature: aiTemperature, maxOutputTokens: 350 }
         });
         
         const extractedText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -101,6 +107,20 @@ export const generateAIResponse = async (userId, userMessage, workspaceId = null
           console.error(`Groq (${groqModel}) Failed:`, err.message);
           if (err.status === 401) break;
         }
+      }
+    }
+
+    if (openaiKey) {
+      console.log(`🚀 Trying OpenAI fallback...`);
+      try {
+        const openai = new OpenAI({ apiKey: openaiKey.trim() });
+        reply = await callOpenAI(openai, 'gpt-4o-mini');
+        if (reply) {
+          console.log(`✅ Success with OpenAI fallback!`);
+          return reply;
+        }
+      } catch (err) {
+        console.error('OpenAI Fallback Failed:', err.message);
       }
     }
 

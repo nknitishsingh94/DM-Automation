@@ -357,8 +357,8 @@ app.post('/api/chats', verifyToken, async (req, res) => {
 
 app.post('/api/chat', verifyToken, async (req, res) => {
   try {
-    const { message } = req.body;
-    const reply = await generateAIResponse(req.user.userId, message);
+    const { message, settings } = req.body;
+    const reply = await generateAIResponse(req.user.userId, message, req.workspaceId, settings || null);
     res.json({ reply });
   } catch (err) {
     res.status(500).json({ error: err.message });
