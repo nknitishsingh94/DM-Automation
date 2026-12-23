@@ -19,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { Crown } from 'lucide-react';
 import { getTemplateData } from '../utils/flowTemplates';
 import ModerationShieldModal from '../components/ModerationShieldModal';
+import EditorNavbar from '../components/EditorNavbar';
 
 
 const MessageNode = ({ data }) => (
@@ -617,62 +618,37 @@ export default function FlowBuilder() {
     }));
   };
 
+  const hasModerationFeature =
+    nodes.some(n => n.type === 'condition' && (n.data?.conditionType === 'ai_sentiment_moderation' || n.data?.action === 'hide_comment')) ||
+    nodes.some(n => n.type === 'action' && (n.data?.action === 'hide_comment' || n.data?.action === 'delete_comment'));
+
   return (
     <div className="flowbuilder-shell">
-      
-      {/* ManyChat Style Top Header */}
-      <div style={{ height: '60px', background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', zIndex: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <button 
-            onClick={() => {
-              const params = new URLSearchParams(location.search);
-              if (id === 'new' && params.get('template')) {
-                navigate('/dashboard?openTemplates=true');
-              } else {
-                navigate('/dashboard');
-              }
-            }} 
-            style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', color: 'var(--text-muted)' }}
-          >
-            <ArrowLeft size={20} />
-          </button>
-          <input 
-            value={flowName}
-            onChange={(e) => setFlowName(e.target.value)}
-            style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-main)', border: 'none', outline: 'none', background: 'transparent', width: '250px' }}
-            placeholder="Name your flow..."
-          />
-          <div style={{ background: '#ecfdf5', color: '#059669', padding: '4px 10px', borderRadius: '12px', fontSize: '11px', fontWeight: '700', border: '1px solid #a7f3d0' }}>
-            Published
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)', marginRight: '8px' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }}></div>
-            Live Support
-          </div>
-          {nodes.some(n => n.type === 'condition' && (n.data?.conditionType === 'ai_sentiment_moderation' || n.data?.action === 'hide_comment')) || nodes.some(n => n.type === 'action' && (n.data?.action === 'hide_comment' || n.data?.action === 'delete_comment')) ? (
-            <button
-              onClick={() => setShowModerationModal(true)}
-              style={{ background: '#fff1f2', color: '#e11d48', border: '1px solid #fecdd3', padding: '8px 14px', borderRadius: '8px', fontWeight: '700', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-            >
-              <ShieldAlert size={14} /> Shield Logs
-            </button>
-          ) : null}
-          <button style={{ background: 'var(--sidebar-bg)', color: 'var(--text-muted)', border: '1px solid var(--border-subtle)', padding: '8px 16px', borderRadius: '8px', fontWeight: '600', fontSize: '13px', cursor: 'pointer' }}>
-            Preview
-          </button>
-          <button 
-            onClick={saveFlow} 
-            disabled={isSaving} 
-            style={{ background: '#3b82f6', color: 'white', border: 'none', padding: '8px 24px', borderRadius: '8px', fontWeight: '600', fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
-          >
-             {isSaving ? 'Updating...' : 'Update'}
-          </button>
-        </div>
-      </div>
+      <EditorNavbar
+        onBack={() => {
+          const params = new URLSearchParams(location.search);
+          if (id === 'new' && params.get('template')) {
+            navigate('/dashboard?openTemplates=true');
+          } else {
+            navigate('/dashboard');
+          }
+        }}
+        title={flowName}
+        onTitleChange={setFlowName}
+        titlePlaceholder="Name your flow..."
+        badge={id && id !== 'new' ? (
+          <span style={{ background: '#ecfdf5', color: '#059669', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: '700', border: '1px solid #a7f3d0', flexShrink: 0 }}>
+            Active
+          </span>
+        ) : null}
+        showModerationLogs={hasModerationFeature}
+        onOpenModerationLogs={() => setShowModerationModal(true)}
+        primaryLabel={isSaving ? 'Saving...' : (id === 'new' ? 'Publish' : 'Update')}
+        onPrimaryClick={saveFlow}
+        primaryLoading={isSaving}
+      />
 
-      <div style={{ flex: 1, display: 'flex', position: 'relative' }}>
+      <div style={{ flex: 1, display: 'flex', position: 'relative', minHeight: 0, overflow: 'hidden' }}>
         {/* Sidebar / Properties Panel - ONLY VISIBLE WHEN A NODE IS SELECTED */}
         {selectedNode && (
           <div style={{ width: 'min(320px, 85vw)', background: 'var(--bg-card)', borderRight: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', zIndex: 10, boxShadow: '2px 0 8px rgba(0,0,0,0.05)' }}>

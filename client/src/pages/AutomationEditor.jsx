@@ -45,6 +45,7 @@ import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
 import { API_BASE_URL } from '../config';
 import LoadingSpinner from '../components/LoadingSpinner';
+import EditorNavbar from '../components/EditorNavbar';
 
 export default function AutomationEditor() {
   const navigate = useNavigate();
@@ -681,37 +682,33 @@ export default function AutomationEditor() {
   if (loadingEdit) return <LoadingSpinner minHeight="100vh" />;
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      background: 'var(--sidebar-bg)', 
-      fontFamily: "'Outfit', sans-serif",
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <div className="editor-shell" style={{ fontFamily: "'Outfit', sans-serif" }}>
+      <EditorNavbar
+        onBack={() => {
+          if (!isEditMode && template) {
+            navigate('/dashboard?openTemplates=true');
+          } else {
+            navigate('/dashboard');
+          }
+        }}
+        title={name}
+        onTitleChange={setName}
+        titlePlaceholder={isUniversal ? 'Universal Automation Name' : 'Automation Name...'}
+        badge={isUniversal ? (
+          <span style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: '700', flexShrink: 0 }}>
+            Universal
+          </span>
+        ) : null}
+        primaryLabel={submitting ? (isEditMode ? 'Updating...' : 'Creating...') : (isEditMode ? 'Update Automation' : 'Create Automation')}
+        onPrimaryClick={handleCreate}
+        primaryLoading={submitting}
+      />
 
       <div className="editor-layout">
         {/* Left Side: Preview (Fixed) */}
         <div className="editor-preview">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <div style={{ color: 'var(--text-muted)', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem' }}>
-              <Smartphone size={18} /> Preview Automation
-            </div>
-            <button 
-              onClick={() => {
-                if (!isEditMode && template) {
-                  navigate('/dashboard?openTemplates=true');
-                } else {
-                  navigate('/dashboard');
-                }
-              }} 
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-               <ArrowLeft size={22} />
-            </button>
-          </div>
-          
           {/* Phone Frame - Scaled down for better fit */}
-          <div style={{ 
+          <div className="editor-phone-frame" style={{ 
             width: '340px', 
             height: '640px', 
             background: selectedPlatform === 'whatsapp' ? '#efeae2' : '#000', 
@@ -1335,27 +1332,6 @@ export default function AutomationEditor() {
 
         <div className="editor-config">
           <div style={{ width: '100%', maxWidth: '100%', margin: '0 0' }}>
-            
-            {/* Navigation & Automation Name */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '32px', position: 'relative', zIndex: 1 }}>
-              <input 
-                type="text" 
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={isUniversal ? "Universal Automation Name" : "Automation Name..."}
-                style={{
-                  fontSize: '1.8rem',
-                  fontWeight: '800',
-                  color: 'var(--text-main)',
-                  border: 'none',
-                  outline: 'none',
-                  width: '100%',
-                  background: 'transparent',
-                  padding: 0
-                }}
-              />
-            </div>
-
             {/* Step 0: Target Platform */}
             {!isUniversal && (
             <div style={{ position: 'relative', zIndex: 1, marginBottom: '18px' }}>
@@ -2306,37 +2282,6 @@ export default function AutomationEditor() {
             </div>
             </>
             )}
-
-            <button
-              onClick={handleCreate}
-              disabled={submitting}
-              style={{
-                width: '100%',
-                padding: '14px',
-                borderRadius: '12px',
-                background: 'var(--accent-color)',
-                color: 'white',
-                border: 'none',
-                fontWeight: '800',
-                fontSize: '1rem',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-                marginTop: '6px',
-                boxShadow: '0 8px 12px -3px rgba(124, 58, 237, 0.25)',
-                transition: 'all 0.3s'
-              }}
-              onMouseEnter={(e) => {
-                if (!submitting) e.currentTarget.style.transform = 'translateY(-2px)';
-              }}
-              onMouseLeave={(e) => {
-                if (!submitting) e.currentTarget.style.transform = 'translateY(0)';
-              }}
-            >
-              {submitting ? <Loader2 className="animate-spin" size={20} /> : <><Zap size={20} fill="white" /> {isEditMode ? 'Update Automation' : 'Create Automation'}</>}
-            </button>
           </div>
         </div>
       </div>

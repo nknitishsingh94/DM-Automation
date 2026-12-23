@@ -29,6 +29,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
 import { API_BASE_URL } from '../config';
+import EditorNavbar from '../components/EditorNavbar';
 
 export default function DmAutomationEditor() {
   const navigate = useNavigate();
@@ -307,43 +308,35 @@ export default function DmAutomationEditor() {
   }
 
   return (
-    <div style={{ 
-      minHeight: '100vh', 
-      background: 'var(--sidebar-bg)', 
-      fontFamily: "'Outfit', sans-serif",
-      display: 'flex',
-      flexDirection: 'column'
-    }}>
+    <div className="editor-shell" style={{ fontFamily: "'Outfit', sans-serif" }}>
+      <EditorNavbar
+        onBack={() => {
+          if (!isEditMode && template) {
+            navigate('/dashboard?openTemplates=true');
+          } else if (selectedPlatform === 'whatsapp') {
+            navigate('/platform/whatsapp');
+          } else {
+            navigate('/dashboard');
+          }
+        }}
+        title={name}
+        onTitleChange={setName}
+        titlePlaceholder={isUniversal ? 'Universal Automation Name' : 'Automation Name...'}
+        badge={isUniversal ? (
+          <span style={{ background: 'rgba(14, 165, 233, 0.12)', color: '#0ea5e9', padding: '3px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: '700', flexShrink: 0 }}>
+            Universal
+          </span>
+        ) : null}
+        primaryLabel={submitting ? 'Launching...' : (isEditMode ? 'Update Automation' : 'Launch Automation')}
+        onPrimaryClick={handleCreate}
+        primaryLoading={submitting}
+      />
 
       <div className="editor-layout">
         {/* Left Side: Preview */}
         <div className="editor-preview" style={{ background: 'var(--sidebar-bg)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-            <button 
-              onClick={() => {
-                if (!isEditMode && template) {
-                  navigate('/dashboard?openTemplates=true');
-                } else {
-                  if (selectedPlatform === 'whatsapp') {
-                    navigate('/platform/whatsapp');
-                  } else {
-                    navigate('/dashboard');
-                  }
-                }
-              }} 
-              onMouseEnter={(e) => { e.target.style.background = '#e2e8f0'; e.target.style.transform = 'translateX(-2px)'; }}
-              onMouseLeave={(e) => { e.target.style.background = 'var(--bg-card)'; e.target.style.transform = 'translateX(0)'; }}
-              style={{ background: 'var(--bg-card)', border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '8px 12px', cursor: 'pointer', color: '#1e1b4b', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '800', transition: '0.3s cubic-bezier(0.4, 0, 0.2, 1)', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', fontSize: '0.85rem' }}
-            >
-               <ArrowLeft size={16} /> Back
-            </button>
-            <div style={{ color: 'var(--text-muted)', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              <Smartphone size={16} /> Preview
-            </div>
-          </div>
-          
           {/* iPhone Mockup */}
-          <div style={{ 
+          <div className="editor-phone-frame" style={{ 
             width: '340px', 
             height: '680px', 
             background: selectedPlatform === 'whatsapp' ? '#efeae2' : '#000', 
@@ -639,7 +632,7 @@ export default function DmAutomationEditor() {
 
         {/* Right Side: Configuration */}
         <div className="editor-config" style={{ 
-           background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+           background: 'var(--bg-base)',
            position: 'relative',
            boxSizing: 'border-box',
            display: 'flex', 
@@ -650,52 +643,29 @@ export default function DmAutomationEditor() {
            {/* Vertical Flow Line */}
            <div style={{ 
              position: 'absolute', 
-             top: '120px', 
+             top: '40px', 
              left: '80px', 
              width: '2px', 
-             height: 'calc(100% - 300px)', 
+             height: 'calc(100% - 120px)', 
              background: 'linear-gradient(to bottom, #10b981, #7c3aed, #3b82f6, #7c3aed)', 
              opacity: 0.2,
              zIndex: 0
            }}></div>
-
-            {/* Section -1: Navigation & Name */}
-           <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '10px', position: 'relative', zIndex: 1 }}>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                 <div style={{ position: 'relative' }}>
-                    <input 
-                      type="text" 
-                      value={name} 
-                      onChange={(e) => setName(e.target.value)} 
-                      placeholder={isUniversal ? "Universal Automation Name" : "Automation Name"}
-                      style={{ fontSize: '1.8rem', fontWeight: '900', color: '#1e1b4b', border: 'none', outline: 'none', background: 'transparent', padding: 0, width: 'auto', letterSpacing: '-0.02em' }} 
-                    />
-                    <div style={{ position: 'absolute', bottom: -4, left: 0, width: '40px', height: '3px', background: 'var(--accent-color)', borderRadius: '2px' }}></div>
-                 </div>
-                 <Pencil size={18} color="#cbd5e1" style={{ marginTop: '8px' }} />
-                 {isUniversal && (
-                   <div style={{ background: 'rgba(14, 165, 233, 0.1)', color: '#0ea5e9', padding: '6px 12px', borderRadius: '10px', fontSize: '0.8rem', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '6px', marginLeft: '12px' }}>
-                     <Globe size={14} /> Universal Trigger
-                   </div>
-                 )}
-              </div>
-           </div>
 
            {/* Step 0: Target Platform */}
            {!isUniversal && (
            <div style={{ position: 'relative', zIndex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                  <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#f59e0b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: '900', boxShadow: '0 4px 8px rgba(245, 158, 11, 0.15)' }}>0</div>
-                 <h3 style={{ fontSize: '1.2rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>Target Platform</h3>
+                 <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>Target Platform</h3>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.8)', backdropFilter: 'blur(10px)', border: '1.5px solid #e2e8f0', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: 'var(--bg-card)', backdropFilter: 'blur(10px)', border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
                   {params.get('channel') && params.get('channel') !== 'all' ? (
                     <div style={{
                       width: '100%',
                       padding: '12px 16px',
                       borderRadius: '12px',
-                      border: '1.5px solid #e2e8f0',
+                      border: '1.5px solid var(--border-subtle)',
                       background: 'var(--sidebar-bg)',
                       fontSize: '0.95rem',
                       fontWeight: '700',
@@ -714,11 +684,11 @@ export default function DmAutomationEditor() {
                         width: '100%',
                         padding: '12px 16px',
                         borderRadius: '12px',
-                        border: '1.5px solid #e2e8f0',
+                        border: '1.5px solid var(--border-subtle)',
                         outline: 'none',
                         fontSize: '0.95rem',
                         fontWeight: '700',
-                        color: '#1e1b4b',
+                        color: 'var(--text-main)',
                         background: 'var(--sidebar-bg)',
                         cursor: 'pointer'
                       }}
@@ -747,9 +717,9 @@ export default function DmAutomationEditor() {
            <div style={{ position: 'relative', zIndex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '12px' }}>
                  <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#10b981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: '900', boxShadow: '0 4px 8px rgba(16, 185, 129, 0.15)' }}>1</div>
-                 <h3 style={{ fontSize: '1.2rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>Follower Growth Gating</h3>
+                 <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>Follower Growth Gating</h3>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.8)', backdropFilter: 'blur(10px)', border: '1.5px solid #e2e8f0', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: 'var(--bg-card)', backdropFilter: 'blur(10px)', border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: requireFollow ? '14px' : '0' }}>
                     <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: '500' }}>Only respond to users who follow you.</p>
                     <div onClick={() => setRequireFollow(!requireFollow)} style={{ width: '50px', height: '24px', borderRadius: '12px', background: requireFollow ? '#10b981' : 'var(--border-subtle)', position: 'relative', cursor: 'pointer', transition: '0.4s cubic-bezier(0.4, 0, 0.2, 1)' }}>
@@ -776,9 +746,9 @@ export default function DmAutomationEditor() {
                  <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--accent-color)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: '900', boxShadow: '0 4px 8px rgba(124, 58, 237, 0.15)' }}>
                     {selectedPlatform === 'youtube' || selectedPlatform === 'whatsapp' ? '1' : '2'}
                  </div>
-                 <h3 style={{ fontSize: '1.2rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>Trigger Settings</h3>
+                 <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>Trigger Settings</h3>
               </div>
-              <div style={{ background: 'rgba(255, 255, 255, 0.8)', backdropFilter: 'blur(10px)', border: '1.5px solid #e2e8f0', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
+              <div style={{ background: 'var(--bg-card)', backdropFilter: 'blur(10px)', border: '1.5px solid var(--border-subtle)', borderRadius: '20px', padding: '18px 22px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)' }}>
                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: !anyKeyword ? '14px' : '0' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: '500' }}>{template === 'stories' ? 'Trigger on Story Replies' : 'Trigger on specific keywords'}</p>
@@ -804,11 +774,11 @@ export default function DmAutomationEditor() {
                          onChange={(e) => setKeywordInput(e.target.value)} 
                          onKeyPress={(e) => e.key === 'Enter' && (setKeywords([...keywords, keywordInput]), setKeywordInput(''))} 
                          placeholder="Add keyword..." 
-                         style={{ border: 'none', outline: 'none', background: 'transparent', fontWeight: '700', fontSize: '0.9rem', color: '#1e1b4b', width: '120px' }} 
+                         style={{ border: 'none', outline: 'none', background: 'transparent', fontWeight: '700', fontSize: '0.9rem', color: 'var(--text-main)', width: '120px' }} 
                        />
                     </div>
                  )}
-                 {anyKeyword && <div style={{ padding: '14px 18px', background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)', borderRadius: '14px', border: '1.5px dashed #7c3aed', textAlign: 'center', color: 'var(--accent-color)', fontWeight: '800', fontSize: '0.9rem' }}>âš¡ Responding to ANY incoming message</div>}
+                 {anyKeyword && <div style={{ padding: '14px 18px', background: 'linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%)', borderRadius: '14px', border: '1.5px dashed #7c3aed', textAlign: 'center', color: 'var(--accent-color)', fontWeight: '800', fontSize: '0.9rem' }}>⚡ Responding to ANY incoming message</div>}
               </div>
            </div>
 
@@ -816,9 +786,9 @@ export default function DmAutomationEditor() {
            {selectedPlatform !== 'youtube' && selectedPlatform !== 'whatsapp' && (
            <div style={{ position: 'relative', zIndex: 1 }}>
               <div style={{ 
-                background: 'rgba(255, 255, 255, 0.8)', 
+                background: 'var(--bg-card)', 
                 backdropFilter: 'blur(10px)',
-                border: '1.5px solid #e2e8f0', 
+                border: '1.5px solid var(--border-subtle)', 
                 borderRadius: '20px', 
                 padding: '18px 22px',
                 boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)'
@@ -827,7 +797,7 @@ export default function DmAutomationEditor() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                        <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: '#3b82f6', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: '900', boxShadow: '0 4px 8px rgba(59, 130, 246, 0.15)' }}>3</div>
                        <div>
-                          <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>Advanced: Opening Message</h3>
+                          <h3 style={{ fontSize: '1.05rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>Advanced: Opening Message</h3>
                           <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', margin: '2px 0 0 0', fontWeight: '500' }}>Send a greeting button before the final response.</p>
                        </div>
                     </div>
@@ -837,12 +807,12 @@ export default function DmAutomationEditor() {
                  </div>
 
                  {openingMessage && (
-                   <div style={{ marginTop: '16px', padding: '16px 20px', borderRadius: '14px', background: 'var(--bg-card)', border: '1.5px solid #f1f5f9', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.01)' }}>
+                   <div style={{ marginTop: '16px', padding: '16px 20px', borderRadius: '14px', background: 'var(--bg-card)', border: '1.5px solid var(--border-subtle)', boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.01)' }}>
                       <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '900', color: '#3b82f6', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>GREETING TEXT</label>
                       <textarea 
                         value={openingMessageText} 
                         onChange={(e) => setOpeningMessageText(e.target.value)} 
-                        style={{ width: '100%', height: '60px', padding: '12px', borderRadius: '10px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '0.9rem', resize: 'none', marginBottom: '14px', background: 'var(--sidebar-bg)', fontWeight: '500', color: '#1e1b4b' }}
+                        style={{ width: '100%', height: '60px', padding: '12px', borderRadius: '10px', border: '1.5px solid var(--border-subtle)', outline: 'none', fontSize: '0.9rem', resize: 'none', marginBottom: '14px', background: 'var(--sidebar-bg)', fontWeight: '500', color: 'var(--text-main)' }}
                       />
                       <label style={{ display: 'block', fontSize: '0.7rem', fontWeight: '900', color: '#3b82f6', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.05em' }}>BUTTON TEXT</label>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -852,7 +822,7 @@ export default function DmAutomationEditor() {
                          <input 
                            value={openingMessageButton} 
                            onChange={(e) => setOpeningMessageButton(e.target.value)} 
-                           style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #e2e8f0', outline: 'none', fontSize: '0.9rem', fontWeight: '800', background: 'var(--sidebar-bg)', color: '#1e1b4b' }} 
+                           style={{ flex: 1, padding: '10px 14px', borderRadius: '10px', border: '1.5px solid var(--border-subtle)', outline: 'none', fontSize: '0.9rem', fontWeight: '800', background: 'var(--sidebar-bg)', color: 'var(--text-main)' }} 
                          />
                       </div>
                    </div>
@@ -867,15 +837,15 @@ export default function DmAutomationEditor() {
                  <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--accent-color)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.9rem', fontWeight: '900', boxShadow: '0 4px 8px rgba(124, 58, 237, 0.15)' }}>
                     {selectedPlatform === 'youtube' || selectedPlatform === 'whatsapp' ? '2' : '4'}
                  </div>
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: '900', color: '#1e1b4b', margin: 0 }}>
+                  <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: 'var(--text-main)', margin: 0 }}>
                     {selectedPlatform === 'youtube' ? 'Automated Comment Reply' : selectedPlatform === 'whatsapp' ? 'Automated WhatsApp Reply' : 'Automated DM Response'}
                   </h3>
                </div>
 
                <div style={{ 
-                 background: 'rgba(255, 255, 255, 0.8)', 
+                 background: 'var(--bg-card)', 
                  backdropFilter: 'blur(10px)',
-                 border: '1.5px solid #e2e8f0', 
+                 border: '1.5px solid var(--border-subtle)', 
                  borderRadius: '20px', 
                  padding: '20px 24px',
                  boxShadow: '0 10px 15px -3px rgba(0,0,0,0.04)'
@@ -931,7 +901,7 @@ export default function DmAutomationEditor() {
                         placeholder="Type your final message here..." 
                         value={message} 
                         onChange={(e) => setMessage(e.target.value)} 
-                        style={{ width: '100%', height: '80px', padding: '14px 18px', borderRadius: '14px', border: 'none', background: 'var(--sidebar-bg)', outline: 'none', fontSize: '0.95rem', resize: 'none', marginBottom: '16px', fontWeight: '500', color: '#1e1b4b', lineHeight: '1.5' }}
+                        style={{ width: '100%', height: '80px', padding: '14px 18px', borderRadius: '14px', border: 'none', background: 'var(--sidebar-bg)', outline: 'none', fontSize: '0.95rem', resize: 'none', marginBottom: '16px', fontWeight: '500', color: 'var(--text-main)', lineHeight: '1.5' }}
                       />
                     </div>
                  ) : (
@@ -1024,7 +994,7 @@ export default function DmAutomationEditor() {
     
                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '16px' }}>
                         {buttons.map((btn, idx) => (
-                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: 'var(--bg-card)', borderRadius: '12px', border: '1.5px solid #e2e8f0', boxShadow: '0 2px 4px -1px rgba(0,0,0,0.02)' }}>
+                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: 'var(--bg-card)', borderRadius: '12px', border: '1.5px solid var(--border-subtle)', boxShadow: '0 2px 4px -1px rgba(0,0,0,0.02)' }}>
                             {selectedPlatform === 'whatsapp' ? (
                               <input 
                                 type="text" 
@@ -1035,11 +1005,11 @@ export default function DmAutomationEditor() {
                                   setButtons(newBtns);
                                 }}
                                 placeholder={idx < 3 ? "Quick Reply Title..." : "List Option Title..."}
-                                style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontWeight: '800', color: '#1e1b4b', fontSize: '0.9rem' }}
+                                style={{ flex: 1, border: 'none', outline: 'none', background: 'transparent', fontWeight: '800', color: 'var(--text-main)', fontSize: '0.9rem' }}
                                 maxLength={20}
                               />
                             ) : (
-                              <span style={{ fontWeight: '800', color: '#1e1b4b', fontSize: '0.9rem' }}>{btn.text}</span>
+                              <span style={{ fontWeight: '800', color: 'var(--text-main)', fontSize: '0.9rem' }}>{btn.text}</span>
                             )}
                             <Trash2 size={16} onClick={() => setButtons(buttons.filter((_, i) => i !== idx))} style={{ cursor: 'pointer', color: '#ef4444', transition: '0.3s' }} />
                           </div>
@@ -1059,44 +1029,6 @@ export default function DmAutomationEditor() {
                  )}
               </div>
            </div>
-
-           {/* Final Launch Button at Bottom */}
-           <div style={{ marginTop: '20px', position: 'relative', zIndex: 1 }}>
-              <button 
-                onClick={handleCreate} 
-                disabled={submitting} 
-                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 20px 40px -8px rgba(124, 58, 237, 0.45)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 10px 20px rgba(124, 58, 237, 0.25)'; }}
-                style={{ 
-                  width: '100%', 
-                  padding: '16px 24px',
-                   borderRadius: '18px',
-                   background: 'linear-gradient(135deg, #7c3aed, #4f46e5)',
-                   color: 'white',
-                   border: 'none',
-                   fontWeight: '800',
-                   fontSize: '1rem',
-                   cursor: 'pointer',
-                   boxShadow: '0 10px 20px rgba(124, 58, 237, 0.25)',
-                   display: 'flex',
-                   alignItems: 'center',
-                   justifyContent: 'center',
-                   gap: '10px',
-                   transition: '0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                   letterSpacing: '0.02em'
-                }}
-              >
-                {submitting ? (
-                  'Launching...'
-                ) : (
-                  <>
-                    <Zap size={20} fill="white" /> {isEditMode ? 'Update Automation' : 'Launch Automation'}
-                  </>
-                )}
-              </button>
-           </div>
-           
-           <div style={{ height: '100px' }}></div>
         </div>
       </div>
 
