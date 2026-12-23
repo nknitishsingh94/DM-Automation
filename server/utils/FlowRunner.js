@@ -39,10 +39,77 @@ const interpolateVariables = (text = '', vars = {}) => {
   if (vars.email) {
     output = output.replace(/\{\{\s*email\s*\}\}/gi, vars.email);
   }
-  if (vars.name) {
-    output = output.replace(/\{\{\s*name\s*\}\}/gi, vars.name);
+  const safeName = vars.name && !/^\d+$/.test(String(vars.name).trim()) ? vars.name : 'there';
+  output = output.replace(/\{\{\s*name\s*\}\}/gi, safeName);
+  if (vars.couponCode) {
+    output = output.replace(/\{\{\s*(?:coupon_code|promo_code|vip_code)\s*\}\}/gi, vars.couponCode);
   }
   return output;
+};
+
+const isVipCouponNode = (nodeData = {}) =>
+  Boolean(
+    nodeData?.enableCoupon ||
+    (nodeData?.couponCode && String(nodeData.couponCode).trim()) ||
+    /\{\{\s*(?:coupon_code|promo_code|vip_code)\s*\}\}/i.test(nodeData?.text || '')
+  );
+
+const resolvePrivateVipCoupon = async ({
+  flow,
+  nodeData,
+  effectiveUserId,
+  sharedUids,
+  workspaceId,
+  chatId,
+  platform,
+  senderName = '',
+  accessToken = null,
+}) => {
+  const flowId = String(flow?.id || flow?._id || 'default');
+  const rawBase = String(nodeData?.couponCode || 'VIP20').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'VIP20';
+  const uniquePerUser = nodeData?.uniquePerUser !== false;
+  const crmTag = String(nodeData?.crmTag || 'VIP Coupon').trim() || 'VIP Coupon';
+
+  const contact = await findOrCreateContactRecord({
+    userId: effectiveUserId,
+    sharedUids,
+    workspaceId,
+    chatId,
+    platform,
+    senderName,
+    accessToken,
+  });
+
+  const existingNotes = String(contact?.notes || '');
+  const markerPrefix = `[VIP_COUPON:${flowId}]=`;
+  const escapedPrefix = markerPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const existingMatch = existingNotes.match(new RegExp(`${escapedPrefix}([A-Z0-9_-]+)`));
+
+  const resolvedContactName = contact?.name && contact.name !== chatId ? contact.name : '';
+  if (existingMatch && existingMatch[1]) {
+    return { couponCode: existingMatch[1], contactName: resolvedContactName };
+  }
+
+  let issuedCode = rawBase;
+  if (uniquePerUser) {
+    const randSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    issuedCode = `${rawBase}-${randSuffix}`;
+  }
+
+  const tags = Array.isArray(contact?.tags) ? [...contact.tags] : [];
+  if (!tags.includes('VIP')) tags.push('VIP');
+  if (!tags.includes(crmTag)) tags.push(crmTag);
+
+  const noteEntry = `${markerPrefix}${issuedCode}`;
+  const updatedNotes = existingNotes ? `${existingNotes}\n${noteEntry}` : noteEntry;
+
+  await Contact.findByIdAndUpdate(contact.id || contact._id, {
+    tags,
+    notes: updatedNotes,
+    lastActive: new Date(),
+  });
+  console.log(`🎟️ [FlowRunner] Issued private VIP coupon "${issuedCode}" for ${chatId} (CRM tag: ${crmTag})`);
+  return { couponCode: issuedCode, contactName: resolvedContactName };
 };
 
 const formatButtonsForMeta = (nodeButtons = []) => {
@@ -449,6 +516,21 @@ const executeFromNode = async ({
     }
 
     if (currentNode.type === 'message' && !isLegacyHideCommentNode(currentNode)) {
+      if (isVipCouponNode(currentNode.data)) {
+        const vipRes = await resolvePrivateVipCoupon({
+          flow,
+          nodeData: currentNode.data,
+          effectiveUserId,
+          sharedUids: options.sharedUids,
+          workspaceId,
+          chatId: contactId,
+          platform,
+          senderName: options.senderName || vars.name || '',
+          accessToken: activeToken,
+        });
+        vars.couponCode = vipRes.couponCode;
+        if (vipRes.contactName) vars.name = vipRes.contactName;
+      }
       const rawText = currentNode.data?.text || 'Hello!';
       const text = interpolateVariables(rawText, vars);
       const mediaUrl = currentNode.data?.mediaUrl || '';

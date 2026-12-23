@@ -146,8 +146,9 @@ router.post('/webhook', async (req, res) => {
           const isStoryMention = !!(messaging.message?.story || hasStoryMentionAttachment);
           const isStoryReply = !!messaging.message?.reply_to?.story;
           const isStoryEvent = isStoryMention || isStoryReply;
-          
-          const messageText = messaging.message?.text || (isStoryMention ? "[Story Mention]" : "");
+          const storyMediaId = messaging.message?.reply_to?.story?.id || messaging.message?.story?.id || null;
+
+          const messageText = messaging.message?.text || (isStoryMention ? "[Story Mention]" : (isStoryReply ? "[Story Reply]" : ""));
 
           console.log(`🚀 INCOMING DM: ${isStoryMention ? 'Story Mention' : (isStoryReply ? 'Story Reply (DM)' : 'DM')} | Sender: ${senderId} | Msg: ${messageText}`);
 
@@ -176,7 +177,7 @@ router.post('/webhook', async (req, res) => {
           const targetWorkspaceId = userSettings?.workspaceId;
           if (targetUserId) {
             console.log(`⚡ [ID MATCH]: Processing message for User ${targetUserId} in workspace ${targetWorkspaceId}`);
-            const replyPromise = processAutoReply(targetUserId.toString(), platform, senderId, messageText, isStoryEvent ? "story_mention" : "dm", null, null, null, targetWorkspaceId)
+            const replyPromise = processAutoReply(targetUserId.toString(), platform, senderId, messageText, isStoryEvent ? "story_mention" : "dm", null, null, storyMediaId, targetWorkspaceId)
               .catch(err => console.error("🔥 Nitro Reply error:", err));
 
             const saveAndEmitPromise = (async () => {

@@ -375,12 +375,51 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     }
   }
 
-  const matchedFlow = activeFlows.filter(f => !isModerationFlow(f)).find(f => {
-    if (!f.triggerKeyword) return false;
-    const keywords = f.triggerKeyword.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
-    const cleanUserMsg = text.toLowerCase().replace(/\s+/g, ' ').trim();
-    return keywords.some(k => k === '*' || cleanUserMsg.includes(k));
-  });
+  const parseFlowTriggerSource = (flow) => {
+    const rawNodes = Array.isArray(flow?.nodes)
+      ? flow.nodes
+      : (() => {
+          try {
+            return typeof flow?.nodes === 'string' ? JSON.parse(flow.nodes) : [];
+          } catch {
+            return [];
+          }
+        })();
+    const triggerNode = Array.isArray(rawNodes) ? rawNodes.find(n => n?.type === 'trigger') : null;
+    const rawSource = String(triggerNode?.data?.triggerSource || flow?.triggerSource || '').toLowerCase().trim();
+    if (rawSource === 'story' || rawSource === 'story_mention' || rawSource === 'story_reply') return 'story';
+    if (rawSource === 'dm' || rawSource === 'comment') return rawSource;
+    return '';
+  };
+
+  const flowMatchesSource = (flow, incomingSource) => {
+    const scope = parseFlowTriggerSource(flow);
+    if (!scope) return true; // Generic flows work across channels
+    if (scope === 'story') return incomingSource === 'story_mention';
+    if (scope === 'dm') return incomingSource === 'dm' || incomingSource === 'story_mention';
+    if (scope === 'comment') return incomingSource === 'comment';
+    return true;
+  };
+
+  const matchedFlow = activeFlows
+    .filter(f => !isModerationFlow(f) && flowMatchesSource(f, source))
+    .sort((a, b) => {
+      // On Story events, prioritize Story-specific flows ahead of generic wildcard DM flows
+      if (source === 'story_mention') {
+        const aStory = parseFlowTriggerSource(a) === 'story' ? 1 : 0;
+        const bStory = parseFlowTriggerSource(b) === 'story' ? 1 : 0;
+        if (aStory !== bStory) return bStory - aStory;
+      }
+      const aWild = (a.triggerKeyword || '').trim() === '*' ? 1 : 0;
+      const bWild = (b.triggerKeyword || '').trim() === '*' ? 1 : 0;
+      return aWild - bWild;
+    })
+    .find(f => {
+      if (!f.triggerKeyword) return false;
+      const keywords = f.triggerKeyword.split(',').map(k => k.toLowerCase().replace(/\s+/g, ' ').trim()).filter(Boolean);
+      const cleanUserMsg = (text || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      return keywords.some(k => k === '*' || cleanUserMsg.includes(k));
+    });
 
   if (matchedFlow) {
     console.log(`🌊 FLOW MATCH: Triggering Flow "${matchedFlow.name}" for Sender: ${chatId}`);
