@@ -7,6 +7,12 @@ import { useNotification } from '../App';
 import { supabase } from '../supabase';
 
 
+const normalizeRealtimeUid = (id) => {
+  if (!id) return '';
+  const s = String(id).toLowerCase();
+  return s.length === 36 && s.endsWith('00000000') ? s.replace(/-/g, '').slice(0, 24) : s;
+};
+
 export default function Inbox() {
   const [messages, setMessages] = useState([]);
   const [newMessage, setNewMessage] = useState("");
@@ -111,6 +117,18 @@ export default function Inbox() {
           (payload) => {
             const rawMessage = payload.new;
             if (!rawMessage || rawMessage.type === 'moderated') return;
+            let effectiveUser = user;
+            if (!effectiveUser) {
+              try {
+                effectiveUser = JSON.parse(localStorage.getItem('insta_agent_user') || 'null');
+              } catch (e) {}
+            }
+            const activeWsId = localStorage.getItem('active_workspace_id');
+            const msgWsId = rawMessage.workspaceId || rawMessage.workspace_id;
+            if (activeWsId && msgWsId && String(msgWsId) !== String(activeWsId)) return;
+            const currentUid = normalizeRealtimeUid(effectiveUser?._id || effectiveUser?.id || effectiveUser?.userId);
+            const msgUid = normalizeRealtimeUid(rawMessage.userId || rawMessage.user_id);
+            if ((!activeWsId || !msgWsId) && currentUid && msgUid && currentUid !== msgUid) return;
             console.log("📨 Real-time message received via Supabase Realtime:", rawMessage);
             
             const formattedMessage = {

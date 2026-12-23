@@ -1346,7 +1346,7 @@ export default function AutomationEditor() {
                 style={{
                   fontSize: '1.8rem',
                   fontWeight: '800',
-                  color: '#1e1b4b',
+                  color: 'var(--text-main)',
                   border: 'none',
                   outline: 'none',
                   width: '100%',
@@ -1361,7 +1361,7 @@ export default function AutomationEditor() {
             <div style={{ position: 'relative', zIndex: 1, marginBottom: '18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                  <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#f59e0b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>0</div>
-                 <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Target Platform</h3>
+                 <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Target Platform</h3>
               </div>
               <div style={{ padding: '16px 20px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', boxShadow: '0 2px 6px rgba(0,0,0,0.02)' }}>
                   {channel && channel !== 'all' ? (
@@ -1397,11 +1397,11 @@ export default function AutomationEditor() {
                         width: '100%',
                         padding: '12px 16px',
                         borderRadius: '12px',
-                        border: '1.5px solid #e2e8f0',
+                        border: '1.5px solid var(--border-subtle)',
                         outline: 'none',
                         fontSize: '0.95rem',
                         fontWeight: '700',
-                        color: '#1e1b4b',
+                        color: 'var(--text-main)',
                         background: 'var(--bg-card)',
                         cursor: 'pointer'
                       }}
@@ -1430,7 +1430,7 @@ export default function AutomationEditor() {
             <div style={{ marginBottom: '18px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                 <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#10b981', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>1</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Follower Growth Gating</h3>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Follower Growth Gating</h3>
               </div>
               
               <div style={{ 
@@ -1469,7 +1469,7 @@ export default function AutomationEditor() {
                       placeholder="E.g. Please follow us first!"
                       style={{ 
                         width: '100%', height: '50px', padding: '10px', borderRadius: '8px', border: '1px solid #10b981', 
-                        outline: 'none', fontSize: '0.8rem', resize: 'none', lineHeight: '1.4', background: 'var(--bg-card)'
+                        outline: 'none', fontSize: '0.8rem', resize: 'none', lineHeight: '1.4', background: 'var(--bg-card)', color: 'var(--text-main)'
                       }}
                     ></textarea>
                   </div>
@@ -1482,7 +1482,7 @@ export default function AutomationEditor() {
               <div style={{ marginBottom: '18px' }} onClick={() => setPreviewMode('comment')}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                   <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#1e1b4b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>2</div>
-                  <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>{triggerOnStories ? 'Select a Story' : 'Select a Post'}</h3>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>{triggerOnStories ? 'Select a Story' : 'Select a Post'}</h3>
                 </div>
               <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)' }}>
                 {triggerOnStories && selectedPlatform === 'facebook' ? (
@@ -1678,7 +1678,7 @@ export default function AutomationEditor() {
                 <div style={{ marginBottom: '18px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                     <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#7c3aed', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>3</div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>AI Sentiment & Spam Filter</h3>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>AI Sentiment & Spam Filter</h3>
                   </div>
 
                   <div style={{ padding: '18px 20px', borderRadius: '14px', background: 'var(--bg-card)', border: '1px solid #ddd6fe', display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -1808,7 +1808,7 @@ export default function AutomationEditor() {
                 <div style={{ marginBottom: '24px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                     <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#e11d48', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>4</div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Shield Action</h3>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Shield Action</h3>
                   </div>
 
                   <div style={{ padding: '18px 20px', borderRadius: '14px', background: '#fff1f2', border: '1px solid #fecdd3', display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -1860,7 +1860,7 @@ export default function AutomationEditor() {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                 <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#1e1b4b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>3</div>
-                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>
+                <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>
                   {triggerOnStories ? 'Reply Trigger' : (triggerOnComments ? 'Comment Trigger' : 'Keyword Trigger')}
                 </h3>
               </div>
@@ -1936,7 +1936,7 @@ export default function AutomationEditor() {
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
                     <div style={{ width: '24px', height: '24px', borderRadius: '6px', background: '#1e1b4b', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: '800' }}>4</div>
-                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Send a DM</h3>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Send a DM</h3>
                   </div>
                   
                   <div style={{ 
@@ -1997,7 +1997,7 @@ export default function AutomationEditor() {
                           style={{ 
                             width: '100%', height: '80px', padding: '12px', borderRadius: '10px', border: '1px solid var(--border-subtle)', 
                             outline: 'none', fontSize: '0.85rem', resize: 'none', marginBottom: '4px', lineHeight: '1.4',
-                            background: '#fcfaff'
+                            background: 'var(--sidebar-bg)', color: 'var(--text-main)'
                           }}
                         ></textarea>
                         <div style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textAlign: 'right', marginBottom: '12px' }}>{message.length}/1000 characters</div>
@@ -2024,7 +2024,7 @@ export default function AutomationEditor() {
                           onChange={(e) => setMessage(e.target.value || "[AI Agent will generate a custom neural reply here]")}
                           style={{ 
                             width: '100%', height: '60px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', 
-                            outline: 'none', fontSize: '0.8rem', resize: 'none', marginTop: '8px', lineHeight: '1.4', background: 'var(--bg-card)'
+                            outline: 'none', fontSize: '0.8rem', resize: 'none', marginTop: '8px', lineHeight: '1.4', background: 'var(--bg-card)', color: 'var(--text-main)'
                           }}
                         ></textarea>
                       </div>
@@ -2049,7 +2049,7 @@ export default function AutomationEditor() {
                           }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                               <LinkIcon size={14} color='var(--accent-color)' />
-                              <span style={{ fontSize: '0.85rem', fontWeight: '700', color: '#1e1b4b' }}>{btn.text}</span>
+                              <span style={{ fontSize: '0.85rem', fontWeight: '700', color: 'var(--text-main)' }}>{btn.text}</span>
                             </div>
                             <div style={{ display: 'flex', gap: '10px' }}>
                               <Pencil size={14} color="#64748b" style={{ cursor: 'pointer' }} onClick={() => openEditLinkModal(idx)} />
@@ -2151,7 +2151,7 @@ export default function AutomationEditor() {
             {/* Advanced Automations (Matching Photo) */}
             <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '16px', paddingBottom: '30px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Advanced Automations</h4>
+                <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Advanced Automations</h4>
                 <div 
                   onClick={() => setOpeningMessage(!openingMessage)}
                   style={{ 
@@ -2176,14 +2176,15 @@ export default function AutomationEditor() {
                   boxShadow: '0 2px 10px rgba(124, 58, 237, 0.03)',
                   marginBottom: '16px'
                 }}>
-                  <div style={{ fontSize: '0.8rem', fontWeight: '800', color: '#1e1b4b', marginBottom: '8px' }}>Opening Message</div>
+                  <div style={{ fontSize: '0.8rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px' }}>Opening Message</div>
                   <textarea 
                     value={openingMessageText}
                     onChange={(e) => setOpeningMessageText(e.target.value)}
                     placeholder="Enter opening message..."
                     style={{ 
                       width: '100%', height: '70px', padding: '10px', borderRadius: '8px', border: '1px solid var(--border-subtle)', 
-                      outline: 'none', fontSize: '0.85rem', resize: 'none', marginBottom: '12px', lineHeight: '1.4'
+                      outline: 'none', fontSize: '0.85rem', resize: 'none', marginBottom: '12px', lineHeight: '1.4',
+                      background: 'var(--sidebar-bg)', color: 'var(--text-main)'
                     }}
                   ></textarea>
                   <div style={{ position: 'relative' }}>
@@ -2194,7 +2195,8 @@ export default function AutomationEditor() {
                       placeholder="Button Label (e.g. Send me the link)"
                       style={{ 
                         width: '100%', padding: '10px 10px 10px 36px', borderRadius: '8px', border: '1px solid var(--border-subtle)', 
-                        outline: 'none', fontSize: '0.85rem', fontWeight: '700'
+                        outline: 'none', fontSize: '0.85rem', fontWeight: '700',
+                        background: 'var(--sidebar-bg)', color: 'var(--text-main)'
                       }}
                     />
                     <CheckCircle2 size={16} color='var(--accent-color)' style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
@@ -2274,7 +2276,7 @@ export default function AutomationEditor() {
               {triggerOnComments && !isCommentModeration && (
                 <div style={{ marginTop: '16px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
-                    <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Public Comment Reply</h4>
+                    <h4 style={{ fontSize: '0.85rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Public Comment Reply</h4>
                     <span style={{ background: '#f5f3ff', color: 'var(--accent-color)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.6rem', fontWeight: '800' }}>RECOMMENDED</span>
                   </div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -2344,10 +2346,10 @@ export default function AutomationEditor() {
           width: 6px;
         }
         .config-panel::-webkit-scrollbar-track {
-          background: #f8fafc;
+          background: var(--sidebar-bg);
         }
         .config-panel::-webkit-scrollbar-thumb {
-          background: #cbd5e1;
+          background: var(--border-subtle);
           border-radius: 10px;
         }
         .config-panel::-webkit-scrollbar-thumb:hover {
@@ -2383,7 +2385,7 @@ export default function AutomationEditor() {
               <X size={20} />
             </button>
 
-            <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#1e1b4b', marginBottom: '24px' }}>Add Link</h3>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '24px' }}>Add Link</h3>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>

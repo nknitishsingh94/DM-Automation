@@ -16,6 +16,47 @@ import Transaction from '../models/Transaction.js';
 
 const router = express.Router();
 
+// Short-lived in-memory cache with in-flight coalescing for public GlobalConfig endpoints
+const GLOBAL_CONFIG_TTL_MS = 60 * 1000;
+const globalConfigCache = new Map();
+const globalConfigInFlight = new Map();
+
+const getCachedGlobalConfig = async (key, fallbackValue) => {
+  const cached = globalConfigCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+  if (globalConfigInFlight.has(key)) {
+    return globalConfigInFlight.get(key);
+  }
+  const fetchPromise = GlobalConfig.findOne({ key })
+    .then((config) => {
+      const resolved = config && config.value ? config.value : fallbackValue;
+      globalConfigCache.set(key, { value: resolved, expiresAt: Date.now() + GLOBAL_CONFIG_TTL_MS });
+      return resolved;
+    })
+    .finally(() => {
+      globalConfigInFlight.delete(key);
+    });
+  globalConfigInFlight.set(key, fetchPromise);
+  return fetchPromise;
+};
+
+const updateCachedGlobalConfig = (key, value) => {
+  globalConfigCache.set(key, { value, expiresAt: Date.now() + GLOBAL_CONFIG_TTL_MS });
+};
+
+const DEFAULT_PRICING = {
+  starter: { price: 29, aiCredits: 500, automations: '5', label: 'Starter', priceId: '' },
+  pro: { price: 99, aiCredits: 2000, automations: 'Unlimited', label: 'Pro', priceId: '' },
+  enterprise: { price: 299, aiCredits: 'Custom', automations: 'Unlimited', label: 'Enterprise', priceId: '' }
+};
+
+const DEFAULT_PLATFORMS = {
+  instagram: true, facebook: true, youtube: true, linkedin: true,
+  twitter: true, googleBusiness: true, pinterest: true, threads: true, whatsapp: true
+};
+
 
 // Middleware to check if user is the founder
 const isSuperAdmin = async (req, res, next) => {
@@ -39,16 +80,8 @@ const isSuperAdmin = async (req, res, next) => {
 // GET /api/admin/pricing (Publicly accessible so Landing/Subscription pages can read it without a token)
 router.get('/pricing', async (req, res) => {
   try {
-    const config = await GlobalConfig.findOne({ key: 'pricing' });
-    if (config && config.value) {
-      return res.json(config.value);
-    }
-    // Default fallback
-    return res.json({
-      starter: { price: 29, aiCredits: 500, automations: '5', label: 'Starter', priceId: '' },
-      pro: { price: 99, aiCredits: 2000, automations: 'Unlimited', label: 'Pro', priceId: '' },
-      enterprise: { price: 299, aiCredits: 'Custom', automations: 'Unlimited', label: 'Enterprise', priceId: '' }
-    });
+    const value = await getCachedGlobalConfig('pricing', DEFAULT_PRICING);
+    return res.json(value);
   } catch (error) {
     console.error('Admin Pricing Error:', error);
     res.status(500).json({ message: 'Failed to fetch pricing.' });
@@ -58,14 +91,8 @@ router.get('/pricing', async (req, res) => {
 // GET /api/admin/global-platforms (Publicly accessible to read enabled platforms)
 router.get('/global-platforms', async (req, res) => {
   try {
-    const config = await GlobalConfig.findOne({ key: 'platforms' });
-    if (config && config.value) {
-      return res.json(config.value);
-    }
-    return res.json({
-      instagram: true, facebook: true, youtube: true, linkedin: true,
-      twitter: true, googleBusiness: true, pinterest: true, threads: true, whatsapp: true
-    });
+    const value = await getCachedGlobalConfig('platforms', DEFAULT_PLATFORMS);
+    return res.json(value);
   } catch (error) {
     console.error('Error fetching global platforms:', error);
     res.status(500).json({ message: 'Error fetching platform config' });
@@ -86,13 +113,10 @@ router.put('/global-platforms', async (req, res) => {
       newConfig = { ...config.value, ...req.body };
       await GlobalConfig.findByIdAndUpdate(config._id || config.id, { value: newConfig });
     } else {
-      newConfig = {
-        instagram: true, facebook: true, youtube: true, linkedin: true,
-        twitter: true, googleBusiness: true, pinterest: true, threads: true, whatsapp: true,
-        ...req.body
-      };
+      newConfig = { ...DEFAULT_PLATFORMS, ...req.body };
       await GlobalConfig.create({ key: 'platforms', value: newConfig });
     }
+    updateCachedGlobalConfig('platforms', newConfig);
     res.json(newConfig);
   } catch (error) {
     console.error('Error saving platforms config', error);
@@ -789,14 +813,10 @@ router.put('/pricing', async (req, res) => {
       newPricing = { ...config.value, ...req.body };
       await GlobalConfig.findByIdAndUpdate(config._id || config.id, { value: newPricing });
     } else {
-      newPricing = {
-        starter: { price: 29, aiCredits: 500, automations: '5', label: 'Starter', priceId: '' },
-        pro: { price: 99, aiCredits: 2000, automations: 'Unlimited', label: 'Pro', priceId: '' },
-        enterprise: { price: 299, aiCredits: 'Custom', automations: 'Unlimited', label: 'Enterprise', priceId: '' },
-        ...req.body
-      };
+      newPricing = { ...DEFAULT_PRICING, ...req.body };
       await GlobalConfig.create({ key: 'pricing', value: newPricing });
     }
+    updateCachedGlobalConfig('pricing', newPricing);
     res.json({ message: 'Pricing updated successfully', pricing: newPricing });
   } catch (error) {
     console.error('Admin Update Pricing Error:', error);

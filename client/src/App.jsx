@@ -875,6 +875,8 @@ function MainLayout() {
               <Route path="/super-admin/:tab" element={<ProtectedRoute><SuperAdminLayout /></ProtectedRoute>} />
               <Route path="/universal-triggers" element={<ProtectedRoute><UniversalTriggers /></ProtectedRoute>} />
               <Route path="/campaigns" element={<ProtectedRoute><Campaigns /></ProtectedRoute>} />
+              <Route path="/select-channel" element={<ProtectedRoute><ChannelSelector /></ProtectedRoute>} />
+              <Route path="/templates" element={<ProtectedRoute><TemplateSelector /></ProtectedRoute>} />
 
               <Route path="/automation-editor/:id?" element={<ProtectedRoute><AutomationEditor /></ProtectedRoute>} />
               <Route path="/dm-automation-editor/:id?" element={<ProtectedRoute><DmAutomationEditor /></ProtectedRoute>} />

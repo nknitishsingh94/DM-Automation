@@ -1009,9 +1009,12 @@ export const handleFlowReply = async ({
 /**
  * Checks contacts waiting on a Flow node and sends the 'no_response' reminder once (when 24h DM window is open).
  */
+let isStaleReminderSweepRunning = false;
 export const processStaleFlowReminders = async () => {
+  if (isStaleReminderSweepRunning) return;
+  isStaleReminderSweepRunning = true;
   try {
-    const waitingContacts = await Contact.find({ pendingCampaignId: { $ne: null } });
+    const waitingContacts = await Contact.find({ pendingCampaignId: { $ne: null } }).limit(200);
     if (!Array.isArray(waitingContacts) || waitingContacts.length === 0) return;
 
     const REMINDER_DELAY_MS = 2 * 60 * 1000;
@@ -1076,5 +1079,7 @@ export const processStaleFlowReminders = async () => {
     }
   } catch (err) {
     console.warn('⚠️ [FlowRunner] processStaleFlowReminders warning:', err.message);
+  } finally {
+    isStaleReminderSweepRunning = false;
   }
 };

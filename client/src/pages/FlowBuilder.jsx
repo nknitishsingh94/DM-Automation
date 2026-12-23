@@ -618,7 +618,7 @@ export default function FlowBuilder() {
   };
 
   return (
-    <div style={{ height: '100vh', position: 'fixed', top: 0, left: window.innerWidth > 1000 ? '260px' : 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', background: 'var(--sidebar-bg)', zIndex: 10 }}>
+    <div className="flowbuilder-shell">
       
       {/* ManyChat Style Top Header */}
       <div style={{ height: '60px', background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', zIndex: 20, boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
@@ -675,7 +675,7 @@ export default function FlowBuilder() {
       <div style={{ flex: 1, display: 'flex', position: 'relative' }}>
         {/* Sidebar / Properties Panel - ONLY VISIBLE WHEN A NODE IS SELECTED */}
         {selectedNode && (
-          <div style={{ width: '320px', background: 'var(--bg-card)', borderRight: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', zIndex: 10, boxShadow: '2px 0 8px rgba(0,0,0,0.05)' }}>
+          <div style={{ width: 'min(320px, 85vw)', background: 'var(--bg-card)', borderRight: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', zIndex: 10, boxShadow: '2px 0 8px rgba(0,0,0,0.05)' }}>
             <div style={{ flex: 1, padding: '24px', overflowY: 'auto' }}>
               <div style={{ padding: '0 0 20px', marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>

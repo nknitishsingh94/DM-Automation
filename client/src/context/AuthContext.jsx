@@ -19,13 +19,10 @@ export function AuthProvider({ children }) {
     whatsapp: true, telegram: true
   });
 
+  const activeUserKey = user?._id || user?.id || user?.userId || null;
+
   useEffect(() => {
     const token = localStorage.getItem('insta_agent_token');
-    if (!token && user) {
-      setUser(null);
-    }
-    
-    // Fetch global platforms (no token required, but pass if available)
     fetch(`${API_BASE_URL}/api/admin/global-platforms`, {
       headers: token ? { 'Authorization': `Bearer ${token}` } : {}
     })
@@ -37,12 +34,20 @@ export function AuthProvider({ children }) {
         if (data) setGlobalPlatforms(data);
       })
       .catch(err => console.error("Global platforms load failed:", err));
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem('insta_agent_token');
+    if (!token && user) {
+      setUser(null);
+      return;
+    }
 
     if (token) {
       fetch(`${API_BASE_URL}/api/settings`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      .then(res => res.json())
+      .then(res => (res.ok ? res.json() : null))
       .then(data => {
         if (data && (data.isAccountConnected || data.isFacebookConnected)) {
           localStorage.setItem('insta_agent_connected', 'true');
@@ -52,7 +57,7 @@ export function AuthProvider({ children }) {
       })
       .catch(err => console.error("Settings load failed:", err));
     }
-  }, [user]);
+  }, [activeUserKey]);
 
   const login = (userData, token) => {
     setUser(userData);

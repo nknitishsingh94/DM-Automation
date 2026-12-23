@@ -738,7 +738,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
               <Zap size={28} color="#d946ef" />
-              <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: '#1e1b4b', margin: 0 }}>Visual Flows</h3>
+              <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Visual Flows</h3>
             </div>
             <span style={{ padding: '6px 16px', background: '#fdf4ff', color: '#d946ef', borderRadius: '50px', fontSize: '0.85rem', fontWeight: '700' }}>
               {flows.length} Total
@@ -756,9 +756,9 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                 <div style={{ position: 'absolute', top: '24px', right: '20px', padding: '4px 12px', borderRadius: '50px', fontSize: '0.7rem', fontWeight: '800', background: isModFlow ? '#fff1f2' : '#fdf4ff', color: isModFlow ? '#e11d48' : '#d946ef', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   {isModFlow ? <><ShieldAlert size={12} /> AI Shield</> : <><Crown size={12} /> Advanced</>}
                 </div>
-                <h4 style={{ fontSize: '1.2rem', fontWeight: '800', color: '#1e1b4b', marginBottom: '8px', paddingRight: '100px' }}>{flow.name || 'Untitled Flow'}</h4>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}><MessageCircle size={16} /><span>Trigger: <strong style={{ color: '#1e1b4b' }}>{flow.triggerKeyword === '*' ? 'All Comments' : (flow.triggerKeyword || 'None')}</strong></span></div>
-                <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', padding: '16px', background: 'var(--bg-dark)', borderRadius: '16px' }}><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Nodes</div><div style={{ fontSize: '1.2rem', fontWeight: '800', color: '#1e1b4b' }}>{flow.nodes ? flow.nodes.length : 0}</div></div><div style={{ width: '1px', background: '#e9d5ff' }}></div><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Status</div><div style={{ fontSize: '0.9rem', fontWeight: '800', color: flow.status === 'Active' ? '#10b981' : '#a855f7', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: flow.status === 'Active' ? '#10b981' : '#a855f7' }}></div>{flow.status || 'Active'}</div></div></div>
+                <h4 style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px', paddingRight: '100px' }}>{flow.name || 'Untitled Flow'}</h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}><MessageCircle size={16} /><span>Trigger: <strong style={{ color: 'var(--text-main)' }}>{flow.triggerKeyword === '*' ? 'All Comments' : (flow.triggerKeyword || 'None')}</strong></span></div>
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', padding: '16px', background: 'var(--bg-dark)', borderRadius: '16px' }}><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Nodes</div><div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)' }}>{flow.nodes ? flow.nodes.length : 0}</div></div><div style={{ width: '1px', background: 'var(--border-subtle)' }}></div><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Status</div><div style={{ fontSize: '0.9rem', fontWeight: '800', color: flow.status === 'Active' ? '#10b981' : '#a855f7', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: flow.status === 'Active' ? '#10b981' : '#a855f7' }}></div>{flow.status || 'Active'}</div></div></div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><button onClick={() => navigate(`/flow-builder/${flow._id}`)} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', background: isModFlow ? 'linear-gradient(135deg, #e11d48 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #d946ef 0%, #a855f7 100%)', color: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>Edit Flow</button><button onClick={(e) => deleteFlow(flow._id, e)} style={{ padding: '10px', borderRadius: '12px', border: '1px solid #fee2e2', background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer' }}><Trash2 size={18} /></button></div>
               </div>
               );
@@ -798,8 +798,8 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     onClick={() => setLogPlatformFilter('all')}
                     style={{
                       padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer',
-                      background: logPlatformFilter === 'all' ? '#1e1b4b' : 'var(--bg-card)',
-                      color: logPlatformFilter === 'all' ? 'var(--bg-card)' : 'var(--text-muted)'
+                      background: logPlatformFilter === 'all' ? 'var(--accent-color)' : 'var(--bg-card)',
+                      color: logPlatformFilter === 'all' ? '#ffffff' : 'var(--text-muted)'
                     }}
                   >
                     All
@@ -810,8 +810,8 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                       onClick={() => setLogPlatformFilter(p.id)}
                       style={{
                         padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border-subtle)', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer',
-                        background: logPlatformFilter === p.id ? '#1e1b4b' : 'var(--bg-card)',
-                        color: logPlatformFilter === p.id ? 'var(--bg-card)' : 'var(--text-muted)'
+                        background: logPlatformFilter === p.id ? 'var(--accent-color)' : 'var(--bg-card)',
+                        color: logPlatformFilter === p.id ? '#ffffff' : 'var(--text-muted)'
                       }}
                     >
                       {p.label}
@@ -869,9 +869,9 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
 
       {editingCampaign && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px' }}>
-          <div style={{ background: 'rgba(255, 255, 255, 0.98)', borderRadius: '24px', padding: '32px', width: '100%', maxWidth: '850px', boxShadow: '0 25px 50px -12px rgba(30, 27, 75, 0.25), 0 0 0 1px rgba(255,255,255,0.5) inset', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
+          <div style={{ background: 'var(--bg-base)', borderRadius: '24px', padding: '32px', width: '100%', maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: '900', margin: 0, background: 'linear-gradient(135deg, #1e1b4b 0%, #4f46e5 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.6rem', fontWeight: '900', margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Edit2 size={24} color="#4f46e5" /> Edit Campaign
               </h3>
               <button onClick={() => setEditingCampaign(null)} style={{ background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 0.2s' }} onMouseOver={e => e.currentTarget.style.background='var(--bg-dark)'} onMouseOut={e => e.currentTarget.style.background='var(--sidebar-bg)'}>
@@ -879,17 +879,17 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
               </button>
             </div>
             
-            <form onSubmit={handleEditSave} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <form onSubmit={handleEditSave} className="campaign-modal-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
               {/* Left Column */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Campaign Name</label>
-                  <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
+                  <input type="text" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
                 </div>
                 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Trigger Keyword</label>
-                  <input type="text" value={editForm.trigger} onChange={e => setEditForm({...editForm, trigger: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
+                  <input type="text" value={editForm.trigger} onChange={e => setEditForm({...editForm, trigger: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
                 </div>
                 
 
@@ -899,7 +899,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     <select 
                       value={editForm.platform === 'all' ? 'instagram' : editForm.platform} 
                       onChange={e => setEditForm({...editForm, platform: e.target.value})}
-                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', appearance: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', appearance: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
                       onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }}
                     >
                       {connectedSettings && (connectedSettings.isAccountConnected || (connectedSettings.instagramAccessToken && connectedSettings.businessAccountId)) && globalPlatforms?.instagram !== false && (
@@ -925,17 +925,17 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                       {generatingAI ? 'Generating...' : <><Sparkles size={12} /> Auto AI Reply</>}
                     </button>
                   </div>
-                  <textarea value={editForm.response} onChange={e => setEditForm({...editForm, response: e.target.value})} style={{ width: '100%', flex: 1, padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', minHeight: '120px', resize: 'vertical', transition: 'all 0.2s', fontFamily: 'inherit' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
+                  <textarea value={editForm.response} onChange={e => setEditForm({...editForm, response: e.target.value})} style={{ width: '100%', flex: 1, padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', minHeight: '120px', resize: 'vertical', transition: 'all 0.2s', fontFamily: 'inherit' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required />
                 </div>
                 
                 <div style={{ display: 'flex', gap: '16px' }}>
                   <div style={{ flex: 1 }}>
                     <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Button Text</label>
-                    <input type="text" value={editForm.buttonText} onChange={e => setEditForm({...editForm, buttonText: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} />
+                    <input type="text" value={editForm.buttonText} onChange={e => setEditForm({...editForm, buttonText: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} />
                   </div>
                   <div style={{ flex: 1 }}>
                     <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-main)', fontWeight: '800', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Link URL</label>
-                    <input type="url" value={editForm.linkUrl} onChange={e => setEditForm({...editForm, linkUrl: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} />
+                    <input type="url" value={editForm.linkUrl} onChange={e => setEditForm({...editForm, linkUrl: e.target.value})} style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }} onFocus={e => { e.target.style.borderColor = '#8b5cf6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(139, 92, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} />
                   </div>
                 </div>
               </div>
@@ -952,9 +952,9 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
 
       {showAdd && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px' }}>
-          <div style={{ background: 'rgba(255, 255, 255, 0.98)', borderRadius: '24px', padding: '32px', width: '100%', maxWidth: '850px', boxShadow: '0 25px 50px -12px rgba(30, 27, 75, 0.25), 0 0 0 1px rgba(255,255,255,0.5) inset', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
+          <div style={{ background: 'var(--bg-base)', borderRadius: '24px', padding: '32px', width: '100%', maxWidth: '850px', maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.35)', border: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <h3 style={{ fontSize: '1.6rem', fontWeight: '900', margin: 0, background: 'linear-gradient(135deg, #1e1b4b 0%, #3b82f6 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.6rem', fontWeight: '900', margin: 0, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Sparkles size={24} color="#3b82f6" /> {newCamp.isUniversal ? 'New Universal Trigger' : 'New Automation'}
               </h3>
               <button onClick={() => setShowAdd(false)} style={{ background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-muted)', transition: 'all 0.2s' }} onMouseOver={e => e.currentTarget.style.background='var(--bg-dark)'} onMouseOut={e => e.currentTarget.style.background='var(--sidebar-bg)'}>
@@ -962,7 +962,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
               </button>
             </div>
             
-            <form onSubmit={handleAddSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <form onSubmit={handleAddSubmit} className="campaign-modal-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
               
               {/* LEFT COLUMN */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -971,7 +971,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                   <input 
                     type="text" value={newCamp.name} onChange={e => setNewCamp({...newCamp, name: e.target.value})}
                     placeholder="e.g. Summer Sale 2024"
-                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }} 
+                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }} 
                     onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required
                   />
                 </div>
@@ -981,7 +981,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                   <input 
                     type="text" value={newCamp.trigger} onChange={e => setNewCamp({...newCamp, trigger: e.target.value})}
                     placeholder="e.g. PRICE, DISCOUNT"
-                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }}
+                    style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }}
                     onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required
                   />
                 </div>
@@ -993,7 +993,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     <select 
                       value={newCamp.platform} 
                       onChange={e => setNewCamp({...newCamp, platform: e.target.value})}
-                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', appearance: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', appearance: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
                       onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }}
                     >
                       <option value="all">🌐 {getConnectedPlatformsText()}</option>
@@ -1037,7 +1037,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                   <textarea 
                     value={newCamp.response} onChange={e => setNewCamp({...newCamp, response: e.target.value})}
                     placeholder="What should the bot say?"
-                    style={{ width: '100%', flex: 1, padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', minHeight: '120px', resize: 'vertical', transition: 'all 0.2s', fontFamily: 'inherit' }}
+                    style={{ width: '100%', flex: 1, padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', minHeight: '120px', resize: 'vertical', transition: 'all 0.2s', fontFamily: 'inherit' }}
                     onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }} required
                   />
                 </div>
@@ -1048,7 +1048,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     <input 
                       type="text" value={newCamp.buttonText} onChange={e => setNewCamp({...newCamp, buttonText: e.target.value})}
                       placeholder="e.g. Shop Now"
-                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }}
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }}
                       onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }}
                     />
                   </div>
@@ -1057,7 +1057,7 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     <input 
                       type="url" value={newCamp.linkUrl} onChange={e => setNewCamp({...newCamp, linkUrl: e.target.value})}
                       placeholder="https://..."
-                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: '#1e1b4b', transition: 'all 0.2s' }}
+                      style={{ width: '100%', padding: '14px 16px', borderRadius: '12px', background: 'var(--sidebar-bg)', border: '1px solid var(--border-subtle)', outline: 'none', fontSize: '0.95rem', color: 'var(--text-main)', transition: 'all 0.2s' }}
                       onFocus={e => { e.target.style.borderColor = '#3b82f6'; e.target.style.background = 'var(--bg-card)'; e.target.style.boxShadow = '0 0 0 4px rgba(59, 130, 246, 0.1)'; }} onBlur={e => { e.target.style.borderColor = 'var(--border-subtle)'; e.target.style.background = 'var(--sidebar-bg)'; e.target.style.boxShadow = 'none'; }}
                     />
                   </div>

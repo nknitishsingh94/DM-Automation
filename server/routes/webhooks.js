@@ -11,22 +11,23 @@ import { checkFollowerStatus, sendMessageToInstagram, sendPublicComment } from '
 import { verifyFlowFollowAndContinue } from '../utils/FlowRunner.js';
 
 const webhookCache = new Map();
+const MAX_WEBHOOK_CACHE = 5000;
 
-function isDuplicateEvent(eventId) {
+function isDuplicateEvent(eventId, ttlMs = 120000) {
   if (!eventId) return false;
   const now = Date.now();
-  
-  for (const [key, time] of webhookCache.entries()) {
-    if (now - time > 120000) {
-      webhookCache.delete(key);
-    }
-  }
-
-  if (webhookCache.has(eventId)) {
+  const expiresAt = webhookCache.get(eventId);
+  if (expiresAt && expiresAt > now) {
     return true; // It's a duplicate!
   }
-
-  webhookCache.set(eventId, now);
+  if (expiresAt !== undefined) {
+    webhookCache.delete(eventId);
+  }
+  if (webhookCache.size >= MAX_WEBHOOK_CACHE) {
+    const oldestKey = webhookCache.keys().next().value;
+    if (oldestKey !== undefined) webhookCache.delete(oldestKey);
+  }
+  webhookCache.set(eventId, now + ttlMs);
   return false;
 }
 
@@ -88,7 +89,9 @@ router.post('/webhook', async (req, res) => {
   const body = req.body;
   
   console.log('🚀 [SUPER LOG] Webhook Received! Object:', body.object);
-  console.log('📦 Full Payload:', JSON.stringify(body, null, 2));
+  if (process.env.DEBUG_WEBHOOK === 'true') {
+    console.log('📦 Full Payload:', JSON.stringify(body, null, 2));
+  }
 
   console.log('---------------------------------------------------------');
   console.log('📡 [WEBHOOK HIT] Incoming Request from Meta!');
@@ -390,21 +393,6 @@ router.post('/webhook', async (req, res) => {
       if (changes.length === 0 && body.object === 'instagram') {
         console.warn('💡 CONNECTION DOCTOR: Received a webhook but "changes" (Comments) is empty.');
       }
-      
-      if (body.object === 'page' && changes.length > 0) {
-        try {
-          const debugMsg = new Message({
-            userId: '1622e35a-03e1-443f-9e95-cd4bdc56cb9b', // Hardcoded user ID for debugging
-            chatId: 'DEBUG_WEBHOOK',
-            sender: 'system',
-            text: `[RAW WEBHOOK] Field: ${changes[0].field}, Item: ${changes[0].value?.item}, Sender: ${changes[0].value?.from?.id}`,
-            type: 'received',
-            platform: 'facebook',
-            timestamp: new Date()
-          });
-          await debugMsg.save();
-        } catch(e) {}
-      }
       console.log(`🔄 Changes detected: ${changes.length}`);
 
       for (const change of changes) {
@@ -412,7 +400,9 @@ router.post('/webhook', async (req, res) => {
         if (change.field === 'feed' || change.field === 'comments' || change.field === 'live_comments') {
           const val = change.value;
           console.log('💎 [DEEP DATA] Interaction Detected! Field:', change.field);
-          console.log('📦 Value:', JSON.stringify(val, null, 2));
+          if (process.env.DEBUG_WEBHOOK === 'true') {
+            console.log('📦 Value:', JSON.stringify(val, null, 2));
+          }
 
           if (change.field === 'feed' && val.item && val.item !== 'comment') {
             console.log(`🔕 Skipping non-comment feed event. item="${val.item}", verb="${val.verb || 'N/A'}"`);
@@ -490,14 +480,9 @@ router.post('/webhook', async (req, res) => {
                   const contact = await Contact.findOne({ userId: { $in: sharedUids }, chatId: senderId, workspaceId: targetWorkspaceId });
                   const contactUserId = contact ? contact.userId : targetUserId;
 
-                  await new Promise(r => setTimeout(r, Math.random() * 1000));
-                  const recentDuplicate = await Message.findOne({
-                    chatId: senderId,
-                    text: `[Comment] ${text}`,
-                    timestamp: { $gte: new Date(Date.now() - 10000) }
-                  });
-                  if (recentDuplicate) {
-                    console.log(`🔕 Duplicate comment detected via DB! Skipping processing for ${senderId}.`);
+                  const commentDedupKey = `msg_comment:${mediaId || pageId}:${senderId}:${text}`;
+                  if (isDuplicateEvent(commentDedupKey, 10000)) {
+                    console.log(`🔕 Duplicate comment skipped via cache for ${senderId}.`);
                     return;
                   }
 

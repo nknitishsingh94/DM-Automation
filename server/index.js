@@ -20,6 +20,7 @@ process.on('uncaughtException', (err) => {
   console.error(err.stack);
 });
 import axios from 'axios';
+axios.defaults.timeout = 10000;
 import { createServer } from 'http';
 import { Server } from 'socket.io';
 import OpenAI from 'openai';
@@ -70,34 +71,58 @@ const campaignsCache = new Map();
 
 const SERVER_PUBLIC_URL = process.env.API_BASE_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : `http://localhost:${process.env.PORT || 5001}`);
 
+let refreshInFlightPromise = null;
+let refreshPendingAgain = false;
+
 async function refreshGlobalCache() {
-  try {
-    const [allSettings, allCampaigns] = await Promise.all([
-      Settings.find({}),
-      Campaign.find({ status: 'Active' })
-    ]);
-    
-    settingsCache.clear();
-    allSettings.forEach(s => {
-      if (s.userId && s.workspaceId) {
-        const key = `${s.userId.toString()}_${s.workspaceId.toString()}`;
-        settingsCache.set(key, s);
-      }
-    });
-    
-    campaignsCache.clear();
-    allCampaigns.forEach(c => {
-      if (c.userId && c.workspaceId) {
-        const key = `${c.userId.toString()}_${c.workspaceId.toString()}`;
-        if (!campaignsCache.has(key)) campaignsCache.set(key, []);
-        campaignsCache.get(key).push(c);
-      }
-    });
-    
-    console.log(`⚡ [NITRO] Cache Refreshed: ${settingsCache.size} settings, ${allCampaigns.length} active campaigns.`);
-  } catch (err) {
-    console.warn("⚠️ NITRO Cache Refresh Failed:", err.message);
+  if (refreshInFlightPromise) {
+    refreshPendingAgain = true;
+    return refreshInFlightPromise;
   }
+
+  refreshInFlightPromise = (async () => {
+    try {
+      const [allSettings, allCampaigns] = await Promise.all([
+        Settings.find({}),
+        Campaign.find({ status: 'Active' })
+      ]);
+
+      const nextSettings = new Map();
+      allSettings.forEach(s => {
+        if (s.userId && s.workspaceId) {
+          const key = `${s.userId.toString()}_${s.workspaceId.toString()}`;
+          nextSettings.set(key, s);
+        }
+      });
+
+      const nextCampaigns = new Map();
+      allCampaigns.forEach(c => {
+        if (c.userId && c.workspaceId) {
+          const key = `${c.userId.toString()}_${c.workspaceId.toString()}`;
+          if (!nextCampaigns.has(key)) nextCampaigns.set(key, []);
+          nextCampaigns.get(key).push(c);
+        }
+      });
+
+      settingsCache.clear();
+      nextSettings.forEach((v, k) => settingsCache.set(k, v));
+
+      campaignsCache.clear();
+      nextCampaigns.forEach((v, k) => campaignsCache.set(k, v));
+
+      console.log(`⚡ [NITRO] Cache Refreshed: ${settingsCache.size} settings, ${allCampaigns.length} active campaigns.`);
+    } catch (err) {
+      console.warn("⚠️ NITRO Cache Refresh Failed:", err.message);
+    } finally {
+      refreshInFlightPromise = null;
+      if (refreshPendingAgain) {
+        refreshPendingAgain = false;
+        setTimeout(() => refreshGlobalCache().catch(() => {}), 250);
+      }
+    }
+  })();
+
+  return refreshInFlightPromise;
 }
 refreshGlobalCache();
 
@@ -159,7 +184,7 @@ const upload = multer({
     }
   }
 });
-import verifyToken from './middleware/auth.js';
+import verifyToken, { invalidateWorkspaceCache } from './middleware/auth.js';
 
 const app = express();
 setupSwagger(app); // Initialize Swagger Docs
@@ -182,7 +207,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "https:", "https://*.googleusercontent.com", "https://*.facebook.com", "https://*.instagram.com", "https://*.fbcdn.net", "https://*.vercel.app"],
       mediaSrc: ["'self'", "data:", "https:", "https://*.vercel.app"],
-      connectSrc: ["'self'", "https://*.facebook.com", "https://*.facebook.net", "https://*.instagram.com", "https://api.openai.com", "https://accounts.google.com", "https://*.vercel.app"],
+      connectSrc: ["'self'", "https://*.supabase.co", "wss://*.supabase.co", "https://*.facebook.com", "https://*.facebook.net", "https://*.instagram.com", "https://api.openai.com", "https://accounts.google.com", "https://*.vercel.app", "https://*.onrender.com"],
       frameSrc: ["'self'", "https://accounts.google.com", "https://*.facebook.com", "https://*.instagram.com", "https://*.vercel.app"],
       objectSrc: ["'none'"],
     },
@@ -221,27 +246,32 @@ app.options('*', (req, res) => {
   return res.status(200).end();
 });
 
+const isRateLimitBypassed = (req) => {
+  const url = req.originalUrl || req.path || '';
+  return url.startsWith('/api/webhook') || url.startsWith('/api/health') || url.startsWith('/api/ping') || url.startsWith('/api/cron/');
+};
+
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,   // 15 minutes
-  max: 20,                     // max 20 attempts per 15 min
+  max: 30,                     // max 30 attempts per 15 min per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many login attempts. Please try again in 15 minutes.' },
-  skip: (req) => req.path.includes('/api/webhook'), // webhooks bypass
+  skip: isRateLimitBypassed,
 });
 
 const apiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,    // 1 minute
-  max: 120,                    // 120 requests per minute per IP
+  max: 300,                    // 300 requests per minute per IP
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many requests. Please slow down.' },
-  skip: (req) => req.path.includes('/api/webhook'),
+  skip: isRateLimitBypassed,
 });
 
 const webhookLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,
-  max: 500,
+  max: 3000,
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -303,28 +333,6 @@ app.use('/api/moderation', moderationRoutes);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', domain: req.hostname, timestamp: new Date() }));
 app.get('/api/ping', (req, res) => res.send('pong'));
-
-
-const checkFollowerStatus = async (platform, chatId, userId, preloadedSettings = null) => {
-  if (platform !== 'instagram') return false; // Force false for Facebook so they get the Follow prompt
-
-  try {
-    const userSettings = preloadedSettings || await Settings.findOne({ userId });
-    if (!userSettings || !userSettings.instagramAccessToken) {
-      console.log("⚠️ Missing credentials for follow check. Defaulting to false.");
-      return false; // MUST fail if no token to prevent unwanted leaks
-    }
-
-    const res = await axios.get(`https://graph.facebook.com/v19.0/${chatId}?fields=is_user_follow_business&access_token=${userSettings.instagramAccessToken}`, {
-      timeout: 5000 // Fast timeout so it doesn't block frontend load or webhook replies
-    });
-
-    return !!(res.data && res.data.is_user_follow_business === true);
-  } catch (err) {
-    console.warn("⚠️ Follow check API failed:", err.response?.data || err.message);
-    return false;
-  }
-};
 
 
 app.get('/api/chats', verifyToken, async (req, res) => {
@@ -444,7 +452,7 @@ app.get('/api/campaigns', verifyToken, async (req, res) => {
     const campaigns = await Campaign.find({
       userId: { $in: sharedUserIds },
       workspaceId: req.workspaceId
-    }).sort({ createdAt: -1 });
+    }).sort({ createdAt: -1 }).limit(200);
     res.json(campaigns);
   } catch (err) {
     console.error("❌ Error fetching campaigns:", err.message);
@@ -1390,7 +1398,7 @@ app.delete('/api/scheduling/:id', verifyToken, async (req, res) => {
 app.get('/api/contacts', verifyToken, async (req, res) => {
   try {
     const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
-    const contacts = await Contact.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ lastActive: -1 });
+    const contacts = await Contact.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ lastActive: -1 }).limit(1000);
     res.json(contacts);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1413,9 +1421,13 @@ app.put('/api/contacts/:id', verifyToken, async (req, res) => {
 });
 
 app.get('/api/messages', verifyToken, async (req, res) => {
-  const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
-  const messages = await Message.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ timestamp: 1 });
-  res.json((messages || []).filter(m => m.type !== 'moderated'));
+  try {
+    const sharedUserIds = getSharedUserIdsSync(req.user.userId, req.workspaceId);
+    const messages = await Message.find({ userId: { $in: sharedUserIds }, workspaceId: req.workspaceId }).sort({ timestamp: -1 }).limit(500);
+    res.json((messages || []).slice().reverse().filter(m => m.type !== 'moderated'));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 app.get('/api/messages/contact/:chatId', verifyToken, async (req, res) => {
@@ -1667,6 +1679,7 @@ app.post('/api/workspaces', verifyToken, async (req, res) => {
     });
     await newSettings.save();
     
+    invalidateWorkspaceCache(req.user.userId);
     await refreshGlobalCache();
     
     res.json(newWorkspace);
@@ -1695,6 +1708,7 @@ app.delete('/api/workspaces/:id', verifyToken, async (req, res) => {
 
     await Workspace.findOneAndDelete({ id: workspaceId, userId });
     
+    invalidateWorkspaceCache(req.user.userId);
     await refreshGlobalCache();
     
     res.json({ success: true, message: 'Workspace deleted successfully' });
@@ -2442,7 +2456,13 @@ app.post('/api/fix-gmb-cache', async (req, res) => {
 
 
 
+let isSchedulingWorkerRunning = false;
+
 async function runSchedulingWorker() {
+  if (isSchedulingWorkerRunning) {
+    return { message: 'Scheduling worker already running', skipped: true };
+  }
+  isSchedulingWorkerRunning = true;
   try {
     const now = new Date();
     const nowISO = now.toISOString();
@@ -2937,6 +2957,8 @@ async function runSchedulingWorker() {
   } catch (err) {
     console.error("🔥 CRITICAL WORKER ERROR:", err.message);
     return { error: err.message };
+  } finally {
+    isSchedulingWorkerRunning = false;
   }
 }
 
@@ -3073,7 +3095,7 @@ app.post('/api/user-feedback', async (req, res) => {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split('Bearer ')[1];
       try {
-const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'super_secret_insta_agent_key_123');
         uuidUserId = convertObjectIDToUUID(decoded.userId);
       } catch (err) {
         console.warn("Invalid token for review submission, treating as anonymous");
@@ -3272,10 +3294,13 @@ if (!process.env.VERCEL) {
       runSchedulingWorker().catch(err => {
         console.error("❌ Error in persistent local scheduler:", err.message);
       });
+    }, 15 * 1000);
+
+    setInterval(() => {
       processStaleFlowReminders().catch(err => {
         console.error("❌ Error in stale flow reminder check:", err.message);
       });
-    }, 15 * 1000);
+    }, 60 * 1000);
 
     setInterval(() => {
       processYouTubeComments().catch(err => {
