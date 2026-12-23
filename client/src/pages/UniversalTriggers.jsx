@@ -12,10 +12,11 @@ import {
   useReactFlow
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeft, TestTube, Send, Plus, MousePointer2, LayoutGrid, Link, Settings, Type, BrainCircuit, MessageSquare, Heart, Check, List, X, Zap, Clock, HelpCircle, UserPlus, Bell, Flag, ChevronDown, Users, Globe, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, TestTube, Send, Plus, MousePointer2, LayoutGrid, Link, Settings, Type, BrainCircuit, MessageSquare, Heart, Check, List, X, Zap, Clock, HelpCircle, UserPlus, Bell, Flag, ChevronDown, Users, Globe, Search, Trash2, Moon, Sun } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { API_BASE_URL } from '../config';
+import { useTheme } from '../context/ThemeContext';
 
 const BaseNode = ({ id, icon: Icon, title, subtitle, color, bgColor, borderColor, data, selected }) => {
   const { setNodes, setEdges } = useReactFlow();
@@ -160,6 +161,7 @@ const explanationSteps = [
 
 export default function UniversalTriggers() {
   const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
   const handleBack = () => {
     try {
       if (window.history.state && window.history.state.idx > 0) {
@@ -424,45 +426,53 @@ Instructions:
   };
 
   return (
-    <div style={{ height: '100vh', width: '100%', display: 'flex', flexDirection: 'column', background: 'var(--sidebar-bg)' }}>
+    <div className="universal-triggers-shell" style={{ height: '100%', width: '100%', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', background: 'var(--sidebar-bg)', overflow: 'hidden' }}>
       
       {/* Top Header */}
-      <div style={{ padding: '16px 24px', background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10, flexShrink: 0 }}>
+      <div style={{ padding: '12px 24px', background: 'var(--bg-card)', borderBottom: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 10, flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <button onClick={handleBack} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}><ArrowLeft size={20} /></button>
+          <button onClick={handleBack} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', display: 'flex', alignItems: 'center' }}><ArrowLeft size={20} /></button>
           <div>
             <h1 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Universal Trigger Engine</h1>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0 0' }}>Create once, run everywhere</p>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>Create once, run everywhere</p>
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {saveSuccess && (
             <span style={{ 
-              padding: '8px 16px', 
+              padding: '6px 12px', 
               background: '#dcfce7', 
               color: '#166534', 
               borderRadius: '8px', 
-              fontSize: '13px', 
+              fontSize: '12px', 
               fontWeight: '600',
               display: 'flex',
               alignItems: 'center',
               gap: '6px'
             }}>
-              <Check size={16} /> Saved Successfully!
+              <Check size={14} /> Saved Successfully!
             </span>
           )}
           <button 
             onClick={() => setShowListModal(true)}
-            style={{ padding: '8px 16px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px', color: 'var(--text-main)', fontWeight: '600', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+            style={{ padding: '7px 14px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px', color: 'var(--text-main)', fontWeight: '600', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
           >
-            <List size={16} /> My Triggers
+            <List size={15} /> My Triggers
+          </button>
+          <button
+            onClick={toggleTheme}
+            style={{ padding: '7px 10px', background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '8px', color: 'var(--text-main)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
+            aria-label="Toggle color theme"
+          >
+            {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
           </button>
           <button 
             onClick={handlePublish}
             disabled={isPublishing}
-            style={{ padding: '8px 24px', background: '#4f46e5', border: 'none', borderRadius: '8px', color: 'white', fontWeight: '600', fontSize: '13px', cursor: isPublishing ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: '6px', opacity: isPublishing ? 0.7 : 1 }}
+            style={{ padding: '7px 18px', background: '#4f46e5', border: 'none', borderRadius: '8px', color: 'white', fontWeight: '600', fontSize: '13px', cursor: isPublishing ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', gap: '6px', opacity: isPublishing ? 0.7 : 1 }}
           >
-            <Zap size={16} /> {isPublishing ? 'Going Live...' : 'Go Live'}
+            <Zap size={15} /> {isPublishing ? 'Going Live...' : 'Go Live'}
           </button>
         </div>
       </div>

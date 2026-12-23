@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, Moon, Sun, BookOpen, Menu as MenuIcon } from 'lucide-react';
+import { AlertTriangle, Moon, Sun, BookOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { API_BASE_URL } from '../config';
@@ -69,16 +69,6 @@ export default function Settings() {
         borderBottom: '1px solid var(--border-subtle)'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', paddingBottom: '12px' }}>
-          <button 
-            onClick={() => window.dispatchEvent(new CustomEvent('open-mobile-sidebar'))}
-            className="mobile-show"
-            style={{ 
-              color: 'var(--text-main)', background: 'transparent', border: 'none', cursor: 'pointer', 
-              padding: '4px', borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center' 
-            }}
-          >
-            <MenuIcon size={22} />
-          </button>
           <h2 style={{ fontSize: '1.4rem', fontWeight: '900', margin: 0, letterSpacing: '-0.5px' }}>Settings</h2>
           
           <button 

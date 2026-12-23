@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, NavLink, Link, useLocation, Navigate, useNavigate } from 'react-router-dom';
-import { Bot, Home, LayoutDashboard, MessageSquare, Settings, Users, Zap, Crown, CreditCard, Sparkles, Menu as MenuIcon, X, ChevronDown, PlusSquare, FileText, Headphones, LogOut, Megaphone, Calendar, Trash2, Globe, Link2, LayoutTemplate, Terminal, Lock, MessageCircle, Moon, Sun, Shield, ShieldAlert, Construction, ArrowLeft, Cpu, Activity } from 'lucide-react';
+import { Bot, Home, LayoutDashboard, MessageSquare, Settings, Users, Zap, Crown, CreditCard, Sparkles, X, ChevronDown, PlusSquare, FileText, Headphones, LogOut, Megaphone, Calendar, Trash2, Globe, Link2, LayoutTemplate, Terminal, Lock, MessageCircle, Moon, Sun, Shield, ShieldAlert, Construction, ArrowLeft, Cpu, Activity } from 'lucide-react';
 import { lazy, Suspense, createContext, useContext, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { useTheme } from './context/ThemeContext';
@@ -737,7 +737,7 @@ function Sidebar({ isMobileOpen, onClose }) {
   );
 }
 
-function TopBar({ onMenuClick }) {
+function TopBar() {
   const location = useLocation();
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
@@ -745,6 +745,7 @@ function TopBar({ onMenuClick }) {
   const getTitle = () => {
     switch (location.pathname) {
       case '/dashboard': return 'OneView';
+      case '/universal-triggers': return 'Universal Triggers';
       case '/campaign-builder/new': return 'Campaign Builder';
       case '/audiences': return 'Contacts';
       case '/connections': return 'Connections';
@@ -774,24 +775,6 @@ function TopBar({ onMenuClick }) {
   return (
     <header className="topbar">
       <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-        <button 
-          onClick={onMenuClick} 
-          className="mobile-show" 
-          style={{ 
-            color: 'var(--text-main)', 
-            background: 'transparent', 
-            border: 'none', 
-            cursor: 'pointer', 
-            padding: '6px', 
-            borderRadius: '8px', 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center' 
-          }}
-          aria-label="Toggle navigation menu"
-        >
-          <MenuIcon size={22} />
-        </button>
         <h1 className="page-title" style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)', margin: 0, letterSpacing: '-0.3px' }}>
           {getTitle()}
         </h1>
@@ -834,7 +817,7 @@ function MainLayout() {
     location.pathname.startsWith('/flow-builder');
   const isMessageOnlyHub = location.pathname === '/hub/message-only';
   const hideSidebar = isPublic; // Sidebar should remain visible on editor pages
-  const hideTopBar = hideSidebar || isEditor || isMessageOnlyHub || location.pathname === '/settings';
+  const hideTopBar = hideSidebar || isEditor || isMessageOnlyHub || location.pathname === '/settings' || location.pathname === '/universal-triggers';
 
   useEffect(() => {
     const handleOpenSidebar = () => setIsSidebarOpen(true);
@@ -846,7 +829,7 @@ function MainLayout() {
     <div className="app-container" style={{ height: '100%', width: '100%', position: 'fixed', top: 0, left: 0 }}>
       {user && !hideSidebar && <Sidebar isMobileOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />}
       <main className="main-content" style={{ paddingTop: '0' }}>
-        {!hideTopBar && <TopBar onMenuClick={() => setIsSidebarOpen(true)} />}
+        {!hideTopBar && <TopBar />}
         <div className="page-container" style={{
           padding: (hideTopBar || location.pathname === '/settings') ? '0' : undefined,
           overflow: (isEditor || ['/inbox', '/universal-triggers', '/scheduling', '/hub/message-only'].includes(location.pathname)) ? 'hidden' : 'auto',

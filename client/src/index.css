@@ -3449,7 +3449,8 @@ img, video, iframe {
 /* --- Settings zero top-gap rule --- */
 .page-container:has(.settings-header),
 .page-container:has(.editor-shell),
-.page-container:has(.flowbuilder-shell) {
+.page-container:has(.flowbuilder-shell),
+.page-container:has(.universal-triggers-shell) {
   padding: 0 !important;
 }
 

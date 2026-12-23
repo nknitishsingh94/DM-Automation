@@ -151,14 +151,6 @@ export default function ApiKeys() {
         document.getElementById('topbar-actions-portal')
       )}
 
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
-        <div>
-          <h2 style={{ margin: '0 0 4px 0', fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', letterSpacing: '-0.02em' }}>API Keys</h2>
-          <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: '500' }}>Authentication tokens for the programmatic API</p>
-        </div>
-      </div>
-
       {/* Display newly created key ONCE */}
       {newlyCreatedKey && (
         <div style={{ background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: '12px', padding: '16px', marginBottom: '32px' }}>
