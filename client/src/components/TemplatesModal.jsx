@@ -6,6 +6,17 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
+const ACTIVE_TEMPLATE_IDS = new Set([
+  'reply_story_mentions',
+  'grow_email_list',
+  'hide_negative_comments',
+  'follow_first_freebie',
+  'give_coupons_stories',
+  'grow_youtube',
+  'grow_followers_comments_flow',
+  'sell_reel_comments',
+]);
+
 const templatesData = [
   { id: "auto_dm_links", title: "Auto-DM links from comments", desc: "Send a direct message with your links whenever users comment on your posts or reels.", type: "Quick Automation", recommended: true, category: "quick" },
   { id: "gen_leads_stories", title: "Generate leads with stories", desc: "Capture qualified leads by sharing exclusive story deals and auto-messaging respondents.", type: "Quick Automation", category: "quick" },
@@ -39,7 +50,7 @@ const templatesData = [
   { id: "dm_new_follower", title: "DM to new followers", desc: "Welcome brand new followers warmly with your portfolio and featured resources.", type: "Flow Builder", category: "flows" },
   { id: "launch_new_product", title: "Launch a new product VIP", desc: "Build massive launch day momentum with exclusive VIP discount links.", type: "Flow Builder", category: "flows" },
   { id: "custom_flow", title: "Create custom automation", desc: "Design a fully bespoke automation journey from scratch with triggers and conditions.", type: "Flow Builder", category: "flows" },
-].map((t, idx) => ({ ...t, comingSoon: idx >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' && t.id !== 'hide_negative_comments' && t.id !== 'follow_first_freebie' && t.id !== 'give_coupons_stories' }));
+].map((t, idx) => ({ ...t, comingSoon: idx >= 5 && !ACTIVE_TEMPLATE_IDS.has(t.id) }));
 
 export default function TemplatesModal({ isOpen, onClose }) {
   const navigate = useNavigate();

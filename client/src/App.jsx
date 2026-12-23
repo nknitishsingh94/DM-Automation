@@ -537,6 +537,10 @@ function Sidebar({ isMobileOpen, onClose }) {
                   <Link2 size={18} />
                   <span>Connections</span>
                 </NavLink>
+                <NavLink to="/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <LayoutDashboard size={18} />
+                  <span>OneView</span>
+                </NavLink>
                 <NavLink to="/scheduling" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                   <Calendar size={18} />
                   <span>Post</span>
@@ -582,11 +586,6 @@ function Sidebar({ isMobileOpen, onClose }) {
                     </div>
                   )}
                 </div>
-
-                <NavLink to="/dashboard" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
-                  <LayoutDashboard size={18} />
-                  <span>OneView</span>
-                </NavLink>
                 <NavLink to="/developer" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                   <Lock size={18} />
                   <span>API keys</span>

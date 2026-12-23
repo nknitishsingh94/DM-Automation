@@ -375,17 +375,22 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
     }
   }
 
+  const parseFlowNodes = (flow) => {
+    if (Array.isArray(flow?.nodes)) return flow.nodes;
+    if (typeof flow?.nodes === 'string') {
+      try {
+        const parsed = JSON.parse(flow.nodes);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
   const parseFlowTriggerSource = (flow) => {
-    const rawNodes = Array.isArray(flow?.nodes)
-      ? flow.nodes
-      : (() => {
-          try {
-            return typeof flow?.nodes === 'string' ? JSON.parse(flow.nodes) : [];
-          } catch {
-            return [];
-          }
-        })();
-    const triggerNode = Array.isArray(rawNodes) ? rawNodes.find(n => n?.type === 'trigger') : null;
+    const rawNodes = parseFlowNodes(flow);
+    const triggerNode = rawNodes.find(n => n?.type === 'trigger') || null;
     const rawSource = String(triggerNode?.data?.triggerSource || flow?.triggerSource || '').toLowerCase().trim();
     if (rawSource === 'story' || rawSource === 'story_mention' || rawSource === 'story_reply') return 'story';
     if (rawSource === 'dm' || rawSource === 'comment') return rawSource;
@@ -433,7 +438,7 @@ export const processAutoReply = async (userId, platform, chatId, text, source = 
       senderName: senderName || contact?.name || ''
     });
     if (source === 'comment' && commentId) {
-      const flowNodes = Array.isArray(matchedFlow.nodes) ? matchedFlow.nodes : [];
+      const flowNodes = parseFlowNodes(matchedFlow);
       const triggerNode = flowNodes.find(n => n.type === 'trigger');
       const replyText = matchedFlow.publicReplyText || triggerNode?.data?.publicReplyText || `Check your DMs! 🚀 I've sent you the info.`;
       await sendPublicComment(platform, commentId, replyText, userId, activeToken);

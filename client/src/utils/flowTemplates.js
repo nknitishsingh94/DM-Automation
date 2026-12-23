@@ -154,10 +154,33 @@ export const getTemplateData = (templateId) => {
 
     case 'sell_reel_comments':
       return {
-        name: 'Sell from Reel Comments',
+        name: 'Sell directly from Reel comments',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User comments BUY on Reel", publicReplyText: 'Sent you a DM with the link! 🛒' } },
-          { id: '2', type: 'message', position: { x: 350, y: 150 }, data: { title: "Send Link", text: "Here is the link to purchase the item you saw in the reel! 🛍️", buttons: [{id: 'b1', text: 'Buy Now', type: 'url'}] } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 40, y: 150 },
+            data: {
+              title: "When...",
+              text: "User comments product keyword on Reel",
+              keyword: "BUY, PRICE, SHOP, ORDER",
+              triggerSource: "comment",
+              publicReplyText: "Just sent your personalized checkout link in DM! 🛒✨",
+              triggers: [
+                { title: "User comments on your Reel", subtext: "Comment contains BUY, PRICE, SHOP, or ORDER" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'message',
+            position: { x: 410, y: 150 },
+            data: {
+              title: "Send Checkout DM",
+              text: "Hey {{name}}! 🛍️ Thanks for checking out our Reel!\n\nHere is your personalized checkout link for the featured item — tap below to complete your order in seconds 👇",
+              buttons: [{ id: 'b1', text: 'Complete Checkout 🛒', type: 'url', url: '' }]
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' }
@@ -266,12 +289,57 @@ export const getTemplateData = (templateId) => {
    
     case 'grow_followers_comments_flow':
       return {
-        name: 'Grow Followers from Comments',
+        name: 'Grow followers from comments',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User comments on Post" } },
-          { id: '2', type: 'condition', position: { x: 350, y: 150 }, data: { condition: 'Is Follower' } },
-          { id: '3', type: 'message', position: { x: 650, y: 50 }, data: { title: "Send Reward", text: "Thanks for following us! Here is your special reward! 🎁", buttons: [{id: 'b1', text: 'Claim', type: 'url'}] } },
-          { id: '4', type: 'message', position: { x: 650, y: 250 }, data: { title: "Ask to Follow", text: "Please follow us first to unlock the reward! 😊 Let me know once you followed." } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 40, y: 150 },
+            data: {
+              title: "When...",
+              text: "User comments on Post or Reel",
+              keyword: "FOLLOW, REWARD, LINK",
+              publicReplyText: "Sent you a DM! Follow our page to unlock your reward 🎁",
+              triggers: [
+                { title: "User comments on your Post or Reel", subtext: "Comment contains FOLLOW, REWARD, or LINK" },
+                { title: "User sends a message", subtext: "Message contains FOLLOW or REWARD" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'condition',
+            position: { x: 370, y: 150 },
+            data: {
+              condition: "Is Follower",
+              conditionType: "is_follower",
+              requireFollowGate: true,
+              profileButtonText: "View Profile",
+              recheckButtonText: "I've Followed! ✅",
+              profileUrl: "",
+              retryMessage: "It looks like you haven't followed yet! Please tap View Profile to follow first, then tap Try Again below. 😊"
+            }
+          },
+          {
+            id: '3',
+            type: 'message',
+            position: { x: 730, y: 40 },
+            data: {
+              title: "Send Tailored Reward",
+              text: "Thanks for following us, {{name}}! 🎉 Your follower status is verified — here is your exclusive reward below 👇",
+              buttons: [{ id: 'b1', text: 'Claim Reward 🎁', type: 'url', url: '' }]
+            }
+          },
+          {
+            id: '4',
+            type: 'message',
+            position: { x: 730, y: 270 },
+            data: {
+              title: "Ask to Follow",
+              text: "Hey {{name}}! 👋 Follow our Instagram profile first to unlock your exclusive reward.\n\nTap View Profile to hit Follow, then tap \"I've Followed! ✅\" below!",
+              isFollowGatePrompt: true
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' },
@@ -356,10 +424,33 @@ export const getTemplateData = (templateId) => {
       };
     case 'grow_youtube':
       return {
-        name: 'Grow Your YouTube',
+        name: 'Grow your YouTube channel',
         nodes: [
-          { id: '1', type: 'trigger', position: { x: 50, y: 150 }, data: { title: "When...", text: "User comments YOUTUBE" } },
-          { id: '2', type: 'message', position: { x: 350, y: 150 }, data: { title: "Send Link", text: "Hey! The full video is on my YouTube channel right now!\\n\\nSubscribe to my channel 👇", buttons: [{id: 'b1', text: 'Subscribe 🔗', type: 'url'}] } }
+          {
+            id: '1',
+            type: 'trigger',
+            position: { x: 40, y: 150 },
+            data: {
+              title: "When...",
+              text: "User comments or DMs YOUTUBE",
+              keyword: "YOUTUBE, YT, VIDEO, LINK",
+              publicReplyText: "Just sent my YouTube channel link to your DMs! ▶️🔥",
+              triggers: [
+                { title: "User comments on your Post or Reel", subtext: "Comment contains YOUTUBE, YT, VIDEO, or LINK" },
+                { title: "User sends a DM", subtext: "Message contains YOUTUBE or YT" }
+              ]
+            }
+          },
+          {
+            id: '2',
+            type: 'message',
+            position: { x: 410, y: 150 },
+            data: {
+              title: "Send YouTube Smart Link",
+              text: "Hey {{name}}! 🎬 The full video is live on our YouTube channel right now!\n\nTap below to watch & subscribe directly 👇",
+              buttons: [{ id: 'b1', text: 'Watch & Subscribe ▶️', type: 'url', url: '' }]
+            }
+          }
         ],
         edges: [
           { id: 'e1-2', source: '1', target: '2' }

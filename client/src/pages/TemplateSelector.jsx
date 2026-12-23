@@ -27,7 +27,7 @@ export default function TemplateSelector() {
     { id: 'reply_story_mentions', category: 'AI & Support', title: 'Reply to Story Mentions', desc: 'Send thank you DMs and offers for mentions', icon: 'AtSign' },
     { id: 'auto_reply_comment_dm', category: 'Lead Generation', title: 'Auto-Reply to Comment in DM', desc: 'Send product catalog & buttons in DM after comment', icon: 'MessageCircle' },
 
-    { id: 'sell_reel_comments', category: 'Sales & Offers', title: 'Sell from Reel Comments', desc: 'Match keywords on Reels to send checkout links', icon: 'ShoppingBag' },
+    { id: 'sell_reel_comments', category: 'Sales & Offers', title: 'Sell directly from Reel comments', desc: 'Trigger personalized DM checkouts when followers comment product keywords.', icon: 'ShoppingBag' },
     { id: 'send_affiliate_links', category: 'Sales & Offers', title: 'Send Affiliate Links', desc: 'Show product cards and send affiliate links on request', icon: 'Link' },
 
     { id: 'send_offers_live', category: 'Sales & Offers', title: 'Send Offers During Live', desc: 'Detect purchase intent on live comments and send checkout', icon: 'Tag' },
@@ -35,10 +35,10 @@ export default function TemplateSelector() {
     { id: 'dm_course', category: 'Sales & Offers', title: 'DM Your Course', desc: 'Send course details and pricing when users DM COURSE', icon: 'BookOpen' },
     { id: 'launch_new_product', category: 'Sales & Offers', title: 'Launch a New Product', desc: 'Send announcements and purchase links for a launch', icon: 'Rocket' },
 
-    { id: 'grow_followers_comments_flow', category: 'Audience Growth', title: 'Grow Followers from Comments', desc: 'Verify follow status before giving a reward', icon: 'Users' },
+    { id: 'grow_followers_comments_flow', category: 'Audience Growth', title: 'Grow followers from comments', desc: 'Multi-step flow that checks follow status and provides tailored rewards.', icon: 'Users' },
     { id: 'follow_first_freebie', category: 'Audience Growth', title: 'Follow First Then Freebie', desc: 'Verify profile follow status automatically before sending the download link', icon: 'Gift' },
     { id: 'run_giveaway', category: 'Audience Growth', title: 'Run a Giveaway', desc: 'Verify follows and comments for giveaway entries', icon: 'Trophy' },
-    { id: 'grow_youtube', category: 'Audience Growth', title: 'Grow Your YouTube', desc: 'Send YouTube links and track subscriptions', icon: 'Youtube' },
+    { id: 'grow_youtube', category: 'Audience Growth', title: 'Grow your YouTube channel', desc: 'Turn Instagram fans into loyal YouTube subscribers with direct smart links in DMs.', icon: 'Youtube' },
     { id: 'grow_podcast', category: 'Audience Growth', title: 'Grow Your Podcast', desc: 'Send podcast links and track listeners', icon: 'Headphones' },
     { id: 'grow_ig_from_website', category: 'Audience Growth', title: 'Grow Instagram from Website', desc: 'Show CTA on website to track Instagram follows', icon: 'Globe' },
     { id: 'dm_new_follower', category: 'Audience Growth', title: 'DM to New Follower', desc: 'Welcome new followers with a brand intro and resource', icon: 'UserPlus' },
@@ -55,7 +55,21 @@ export default function TemplateSelector() {
     { id: 'comments', category: 'Advanced', title: 'Auto-DM Links from Comments', desc: 'Classic trigger to send links and track clicks from comments', icon: 'Link' },
     { id: 'auto_send_links_dm', category: 'Advanced', title: 'Auto-Send Links in DM', desc: 'Keyword trigger to send website links in DM', icon: 'Send' },
     { id: 'custom_flow', category: 'Advanced', title: 'Create a Custom Flow', desc: 'Start from scratch with triggers, conditions, and actions', icon: 'PlusCircle' }
-  ].map((t, index) => ({ ...t, comingSoon: index >= 5 && t.id !== 'reply_story_mentions' && t.id !== 'grow_email_list' && t.id !== 'hide_negative_comments' && t.id !== 'follow_first_freebie' && t.id !== 'give_coupons_stories' }));
+  ].map((t, index) => ({
+    ...t,
+    comingSoon:
+      index >= 5 &&
+      !new Set([
+        'reply_story_mentions',
+        'grow_email_list',
+        'hide_negative_comments',
+        'follow_first_freebie',
+        'give_coupons_stories',
+        'grow_youtube',
+        'grow_followers_comments_flow',
+        'sell_reel_comments',
+      ]).has(t.id),
+  }));
 
   const getIcon = (iconName) => {
     switch (iconName) {
