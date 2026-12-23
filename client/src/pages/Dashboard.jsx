@@ -25,6 +25,7 @@ export default function Dashboard() {
     profileDone: true,
     metaDone: false,
     flowDone: false,
+    automationsCount: 0,
     instagramConnected: false,
     facebookConnected: false
   });
@@ -38,10 +39,11 @@ export default function Dashboard() {
       const headers = { 'Authorization': `Bearer ${token}` };
 
       try {
-        const [statsRes, settingsRes, flowsRes, feedbackRes] = await Promise.all([
+        const [statsRes, settingsRes, flowsRes, campaignsRes, feedbackRes] = await Promise.all([
           fetch(`${API_BASE_URL}/api/stats?filter=${timeFilter}`, { headers }),
           fetch(`${API_BASE_URL}/api/settings`, { headers }),
           fetch(`${API_BASE_URL}/api/flows`, { headers }),
+          fetch(`${API_BASE_URL}/api/campaigns`, { headers }).catch(() => null),
           fetch(`${API_BASE_URL}/api/user-feedback/check`, { headers }).catch(() => null)
         ]);
         
@@ -52,6 +54,8 @@ export default function Dashboard() {
         const statsData = await statsRes.json().catch(() => ({}));
         const settingsData = await settingsRes.json().catch(() => ({}));
         const flowsData = await flowsRes.json().catch(() => ([]));
+        const campaignsData = campaignsRes && campaignsRes.ok ? await campaignsRes.json().catch(() => ([])) : [];
+        const totalAutomations = (Array.isArray(flowsData) ? flowsData.length : 0) + (Array.isArray(campaignsData) ? campaignsData.length : 0);
 
         if (statsData) setStats(statsData);
         
@@ -79,7 +83,8 @@ export default function Dashboard() {
         setSetupStatus({
           profileDone: true, 
           metaDone: isInstagramConnected || isFacebookConnected || isYoutubeConnected || isWhatsappConnected || isLinkedInConnected || isTwitterConnected || isPinterestConnected || isGoogleBusinessConnected || isThreadsConnected,
-          flowDone: Array.isArray(flowsData) && flowsData.length > 0,
+          flowDone: totalAutomations > 0,
+          automationsCount: totalAutomations,
           instagramConnected: isInstagramConnected,
           facebookConnected: isFacebookConnected,
           youtubeConnected: isYoutubeConnected,
@@ -435,7 +440,13 @@ export default function Dashboard() {
                 </div>
                 <span style={{ fontSize: '14px', fontWeight: '600', color: setupStatus.flowDone ? 'white' : 'var(--text-muted)' }}>Create First Automation</span>
               </div>
-              {setupStatus.flowDone ? <span style={{ fontSize: '12px', color: '#10b981', fontWeight: '700' }}>DONE</span> : <Link to="/dashboard?openTemplates=true" style={{ fontSize: '12px', color: '#3b82f6', fontWeight: '700', textDecoration: 'none' }}>BUILD</Link>}
+              {setupStatus.flowDone ? (
+                <Link to="/automations" style={{ fontSize: '12px', color: '#10b981', fontWeight: '700', textDecoration: 'none' }}>
+                  VIEW ({setupStatus.automationsCount})
+                </Link>
+              ) : (
+                <Link to="/dashboard?openTemplates=true" style={{ fontSize: '12px', color: '#3b82f6', fontWeight: '700', textDecoration: 'none' }}>BUILD</Link>
+              )}
             </div>
           </div>
         </div>
@@ -538,10 +549,11 @@ export default function Dashboard() {
             </Link>
             
             {/* KPI Block 2 */}
-            <Link to="/dashboard?openTemplates=true" style={{ textDecoration: 'none' }}>
+            <Link to="/automations" style={{ textDecoration: 'none' }}>
               <div className="interactive-card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '16px', padding: '20px', display: 'flex', flexDirection: 'column', boxShadow: '0 4px 6px rgba(0,0,0,0.02)', height: '100%' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }}>
-                  <MessageCircle size={16} color="#94a3b8" /> Automations Fired
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', fontWeight: '700', marginBottom: '12px' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><MessageCircle size={16} color="#94a3b8" /> Automations Fired</span>
+                  <span style={{ fontSize: '11px', color: '#3b82f6', background: 'rgba(59, 130, 246, 0.1)', padding: '3px 8px', borderRadius: '999px' }}>{setupStatus.automationsCount} Created →</span>
                 </div>
                 <div style={{ fontSize: '32px', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px', letterSpacing: '-0.5px' }}>{displayStats.automationsFired}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#10b981', fontWeight: '700', background: '#d1fae5', padding: '4px 8px', borderRadius: '6px', alignSelf: 'flex-start' }}>

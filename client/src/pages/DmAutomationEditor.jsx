@@ -282,11 +282,14 @@ export default function DmAutomationEditor() {
       });
 
       if (res.ok) {
+        const returnTo = params.get('returnTo');
         notify(`✅ Automation ${isEditMode ? 'updated' : 'created'} successfully!`, 'success');
-        if (selectedPlatform === 'whatsapp') {
+        if (returnTo === '/automations' || returnTo === 'automations') {
+          navigate('/automations');
+        } else if (selectedPlatform === 'whatsapp') {
           navigate('/platform/whatsapp');
         } else {
-          navigate('/dashboard');
+          navigate('/automations');
         }
       } else {
         const data = await res.json();
@@ -311,7 +314,10 @@ export default function DmAutomationEditor() {
     <div className="editor-shell" style={{ fontFamily: "'Outfit', sans-serif" }}>
       <EditorNavbar
         onBack={() => {
-          if (!isEditMode && template) {
+          const returnTo = params.get('returnTo');
+          if (returnTo === '/automations' || returnTo === 'automations') {
+            navigate('/automations');
+          } else if (!isEditMode && template) {
             navigate('/dashboard?openTemplates=true');
           } else if (selectedPlatform === 'whatsapp') {
             navigate('/platform/whatsapp');

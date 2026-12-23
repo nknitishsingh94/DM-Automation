@@ -665,9 +665,10 @@ export default function AutomationEditor() {
         })
       });
 
+      const returnTo = params.get('returnTo');
       if (res.ok) {
         notify(`✅ Automation ${isEditMode ? 'updated' : 'created'} successfully!`, 'success');
-        navigate('/dashboard');
+        navigate(returnTo === '/automations' || returnTo === 'automations' ? '/automations' : '/automations');
       } else {
         const data = await res.json();
         notify(data.error || `Failed to ${isEditMode ? 'update' : 'create'} automation`, 'error');
@@ -685,7 +686,10 @@ export default function AutomationEditor() {
     <div className="editor-shell" style={{ fontFamily: "'Outfit', sans-serif" }}>
       <EditorNavbar
         onBack={() => {
-          if (!isEditMode && template) {
+          const returnTo = params.get('returnTo');
+          if (returnTo === '/automations' || returnTo === 'automations') {
+            navigate('/automations');
+          } else if (!isEditMode && template) {
             navigate('/dashboard?openTemplates=true');
           } else {
             navigate('/dashboard');

@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Zap, Plus, Trash2, Power, MessageCircle, MessageSquare, Instagram, Facebook, AlertCircle, CheckCircle, Video, Link as LinkIcon, History, X, Crown, Edit2, Globe, Share2, Sparkles, Brain, Bot, ShieldAlert } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
 import { useNotification } from '../App';
 import LoadingSpinner from '../components/LoadingSpinner';
+import TemplatesModal from '../components/TemplatesModal';
+import ModerationShieldModal from '../components/ModerationShieldModal';
 
 export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const navigate = useNavigate();
@@ -51,8 +54,20 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
   const [loadingFlows, setLoadingFlows] = useState(true);
   const [mediaMode, setMediaMode] = useState('link'); // 'link' or 'upload'
   const [uploading, setUploading] = useState(false);
-  const [isMobile] = useState(window.innerWidth < 768);
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' ? window.innerWidth < 768 : false);
   const [generatingAI, setGeneratingAI] = useState(false);
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [portalTarget, setPortalTarget] = useState(null);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [showModerationModal, setShowModerationModal] = useState(false);
+
+  useEffect(() => {
+    setPortalTarget(document.getElementById('topbar-actions-portal'));
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const handleGenerateAI = async (isEdit = false) => {
     const token = localStorage.getItem('insta_agent_token');
@@ -390,13 +405,57 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
 
   if (loading || loadingFlows) return <LoadingSpinner />;
 
-  const filteredCampaigns = campaigns.filter(c => {
-    if (c.isUniversal) return false;
+  const scopedCampaigns = campaigns.filter(c => {
+    if (propPlatformFilter && platformFilter !== 'all') {
+      return c.platform === platformFilter || !c.platform || c.platform === 'all';
+    }
     if (platformFilter !== 'all') {
       return c.platform === platformFilter;
     }
     return true;
   });
+
+  const scopedFlows = flows.filter(f => {
+    if (platformFilter !== 'all' && f.platform && f.platform !== 'all') {
+      return f.platform === platformFilter;
+    }
+    return true;
+  });
+
+  const isModRule = (c) => Boolean(c.isCommentModeration || c.triggerType === 'comment_moderation');
+  const isModFlowRule = (f) => Array.isArray(f.nodes) && f.nodes.some(n =>
+    (n?.type === 'condition' && (n?.data?.conditionType === 'ai_sentiment_moderation' || String(n?.data?.condition || '').toLowerCase().includes('negative'))) ||
+    (n?.type === 'action' && (n?.data?.action === 'hide_comment' || n?.data?.action === 'delete_comment'))
+  );
+
+  const totalCreatedCount = scopedCampaigns.length + scopedFlows.length;
+  const activeCount = scopedCampaigns.filter(c => (c.status || 'Active') === 'Active').length + scopedFlows.filter(f => (f.status || 'Active') === 'Active').length;
+  const pausedCount = totalCreatedCount - activeCount;
+  const totalActionsSent = scopedCampaigns.reduce((sum, c) => sum + (Number(c.dmsSent) || 0), 0);
+
+  const universalCount = scopedCampaigns.filter(c => Boolean(c.isUniversal)).length;
+  const shieldCount = scopedCampaigns.filter(isModRule).length + scopedFlows.filter(isModFlowRule).length;
+  const standardCount = scopedCampaigns.filter(c => !c.isUniversal && !isModRule(c)).length;
+
+  const filteredCampaigns = scopedCampaigns.filter(c => {
+    const status = c.status || 'Active';
+    if (statusFilter !== 'all' && status.toLowerCase() !== statusFilter) return false;
+    if (categoryFilter === 'flows') return false;
+    if (categoryFilter === 'universal' && !c.isUniversal) return false;
+    if (categoryFilter === 'shield' && !isModRule(c)) return false;
+    if (categoryFilter === 'standard' && (c.isUniversal || isModRule(c))) return false;
+    return true;
+  });
+
+  const visibleFlows = scopedFlows.filter(f => {
+    const status = f.status || 'Active';
+    if (statusFilter !== 'all' && status.toLowerCase() !== statusFilter) return false;
+    if (categoryFilter === 'standard' || categoryFilter === 'universal') return false;
+    if (categoryFilter === 'shield' && !isModFlowRule(f)) return false;
+    return true;
+  });
+
+  const activePortalTarget = !propPlatformFilter ? (portalTarget || (typeof document !== 'undefined' ? document.getElementById('topbar-actions-portal') : null)) : null;
 
   return (
     <div style={{ 
@@ -406,6 +465,137 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
       padding: '0 0 60px 0',
       boxSizing: 'border-box'
     }}>
+      {activePortalTarget && createPortal(
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => setShowModerationModal(true)}
+            style={{
+              background: 'rgba(244, 63, 94, 0.1)',
+              color: '#f43f5e',
+              border: '1px solid rgba(244, 63, 94, 0.25)',
+              padding: '7px 12px',
+              borderRadius: '10px',
+              fontWeight: '700',
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              whiteSpace: 'nowrap'
+            }}
+          >
+            <ShieldAlert size={15} />
+            <span className="mobile-hide">Shield Logs</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTemplatesModal(true)}
+            style={{
+              background: '#3b82f6',
+              color: 'white',
+              border: 'none',
+              padding: '8px 16px',
+              borderRadius: '10px',
+              fontWeight: '700',
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
+              transition: 'all 0.2s',
+              whiteSpace: 'nowrap'
+            }}
+            onMouseOver={(e) => { e.currentTarget.style.background = '#2563eb'; e.currentTarget.style.transform = 'translateY(-1px)'; }}
+            onMouseOut={(e) => { e.currentTarget.style.background = '#3b82f6'; e.currentTarget.style.transform = 'translateY(0)'; }}
+          >
+            <Plus size={16} /> New Automation
+          </button>
+        </div>,
+        activePortalTarget
+      )}
+
+      {/* Summary KPI Strip */}
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '12px', marginBottom: '18px' }}>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '14px 16px' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Total Created</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', marginTop: '4px' }}>{totalCreatedCount}</div>
+        </div>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '14px 16px' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Active</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#10b981', marginTop: '4px' }}>{activeCount}</div>
+        </div>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '14px 16px' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Paused</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-muted)', marginTop: '4px' }}>{pausedCount}</div>
+        </div>
+        <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-subtle)', borderRadius: '14px', padding: '14px 16px' }}>
+          <div style={{ fontSize: '0.72rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Actions / DMs Sent</div>
+          <div style={{ fontSize: '1.5rem', fontWeight: '800', color: '#3b82f6', marginTop: '4px' }}>{totalActionsSent}</div>
+        </div>
+      </div>
+
+      {/* Filter Row */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '18px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {[
+            { id: 'all', label: `All (${totalCreatedCount})` },
+            { id: 'standard', label: `DM & Comment (${standardCount})` },
+            { id: 'universal', label: `Universal (${universalCount})` },
+            { id: 'shield', label: `AI Shield (${shieldCount})` },
+            { id: 'flows', label: `Visual Flows (${scopedFlows.length})` }
+          ].map(tab => {
+            const active = categoryFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setCategoryFilter(tab.id)}
+                style={{
+                  padding: '7px 13px',
+                  borderRadius: '9px',
+                  border: active ? '1px solid #3b82f6' : '1px solid var(--border-subtle)',
+                  background: active ? 'rgba(59, 130, 246, 0.12)' : 'var(--bg-card)',
+                  color: active ? '#3b82f6' : 'var(--text-muted)',
+                  fontSize: '0.8rem',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s'
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', outline: 'none' }}
+          >
+            <option value="all">All Status</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+          </select>
+
+          {!propPlatformFilter && (
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              style={{ padding: '7px 12px', borderRadius: '9px', border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-main)', fontSize: '0.82rem', fontWeight: '600', cursor: 'pointer', outline: 'none' }}
+            >
+              <option value="all">All Platforms</option>
+              <option value="instagram">Instagram</option>
+              <option value="facebook">Facebook</option>
+              <option value="whatsapp">WhatsApp</option>
+            </select>
+          )}
+        </div>
+      </div>
+
       {message.text && (
         <div style={{ padding: '12px', background: message.type === 'success' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: message.type === 'success' ? '#34d399' : '#f87171', borderRadius: '8px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           {message.type === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
@@ -413,9 +603,24 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
         </div>
       )}
 
+      {filteredCampaigns.length === 0 && visibleFlows.length === 0 && (
+        <div style={{ padding: '18px 20px', borderRadius: '12px', border: '1px dashed var(--border-subtle)', background: 'var(--bg-card)', color: 'var(--text-muted)', fontSize: '0.88rem', fontWeight: '500', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <span>{totalCreatedCount === 0 ? '0 automations created yet.' : 'No automations match the current filters.'}</span>
+          {(categoryFilter !== 'all' || statusFilter !== 'all' || (!propPlatformFilter && platformFilter !== 'all')) && (
+            <button
+              type="button"
+              onClick={() => { setCategoryFilter('all'); setStatusFilter('all'); if (!propPlatformFilter) setPlatformFilter('all'); }}
+              style={{ padding: '6px 12px', borderRadius: '8px', border: 'none', background: 'rgba(59, 130, 246, 0.12)', color: '#3b82f6', fontWeight: '600', fontSize: '0.8rem', cursor: 'pointer' }}
+            >
+              Show All
+            </button>
+          )}
+        </div>
+      )}
+
       {filteredCampaigns.length > 0 && (
-        <div style={{ marginTop: '16px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
+        <div style={{ marginTop: '4px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '20px' }}>
             {filteredCampaigns.map((campaign) => {
               const isAllThree = campaign.triggerOnDms && campaign.triggerOnComments && campaign.triggerOnStories;
               const isStory = (campaign.triggerOnStories || campaign.triggerSource === 'story_mention') && !isAllThree;
@@ -425,32 +630,30 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
               return (
                 <div key={campaign._id} style={{ 
                   background: 'var(--bg-card)', 
-                  borderRadius: '24px', 
-                  padding: '24px 20px 20px', 
-                  border: `1px solid ${isMod ? 'rgba(244, 63, 94, 0.35)' : 'rgba(226, 232, 240, 0.8)'}`,
-                  boxShadow: '0 10px 30px -10px rgba(30, 41, 59, 0.04), 0 1px 3px rgba(30, 41, 59, 0.02)',
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+                  borderRadius: '20px', 
+                  padding: '22px 20px 20px', 
+                  border: `1px solid ${isMod ? 'rgba(244, 63, 94, 0.35)' : 'var(--border-subtle)'}`,
+                  boxShadow: '0 8px 24px -10px rgba(15, 23, 42, 0.08)',
+                  transition: 'all 0.25s ease',
                   position: 'relative',
                   overflow: 'hidden'
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-6px)';
-                  e.currentTarget.style.boxShadow = '0 20px 25px -5px rgba(124, 58, 237, 0.05), 0 0 0 1px rgba(124, 58, 237, 0.1)';
-                  e.currentTarget.style.borderColor = 'rgba(124, 58, 237, 0.3)';
+                  e.currentTarget.style.transform = 'translateY(-4px)';
+                  e.currentTarget.style.borderColor = 'rgba(59, 130, 246, 0.4)';
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 10px 30px -10px rgba(30, 41, 59, 0.04), 0 1px 3px rgba(30, 41, 59, 0.02)';
-                  e.currentTarget.style.borderColor = isMod ? 'rgba(244, 63, 94, 0.35)' : 'rgba(226, 232, 240, 0.8)';
+                  e.currentTarget.style.borderColor = isMod ? 'rgba(244, 63, 94, 0.35)' : 'var(--border-subtle)';
                 }}
                 >
                   {/* Category Badge */}
                   <div style={{ 
-                    position: 'absolute', top: '24px', right: '24px',
-                    padding: '5px 12px', borderRadius: '30px', fontSize: '0.65rem', fontWeight: '800',
-                    background: isMod ? '#fff1f2' : isStory ? '#fdf2f8' : (isComment ? '#ecfdf5' : '#eef2ff'),
-                    color: isMod ? '#e11d48' : isStory ? '#db2777' : (isComment ? '#059669' : '#4f46e5'),
-                    border: `1px solid ${isMod ? '#fecdd3' : isStory ? '#fbcfe8' : (isComment ? '#a7f3d0' : '#c7d2fe')}`,
+                    position: 'absolute', top: '20px', right: '18px',
+                    padding: '4px 10px', borderRadius: '30px', fontSize: '0.65rem', fontWeight: '800',
+                    background: isMod ? 'rgba(225, 29, 72, 0.12)' : isStory ? 'rgba(219, 39, 119, 0.12)' : (isComment ? 'rgba(16, 185, 129, 0.12)' : 'rgba(79, 70, 229, 0.12)'),
+                    color: isMod ? '#f43f5e' : isStory ? '#ec4899' : (isComment ? '#10b981' : '#6366f1'),
+                    border: `1px solid ${isMod ? 'rgba(244, 63, 94, 0.3)' : isStory ? 'rgba(236, 72, 153, 0.3)' : (isComment ? 'rgba(16, 185, 129, 0.3)' : 'rgba(99, 102, 241, 0.3)')}`,
                     textTransform: 'uppercase',
                     letterSpacing: '0.05em'
                   }}>
@@ -459,11 +662,11 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
 
                   {campaign.isUniversal && (
                     <div style={{ 
-                      position: 'absolute', top: '24px', right: '110px',
-                      padding: '5px 12px', borderRadius: '30px', fontSize: '0.65rem', fontWeight: '800',
-                      background: '#f0f9ff',
-                      color: '#0284c7',
-                      border: '1px solid #bae6fd',
+                      position: 'absolute', top: '20px', right: '100px',
+                      padding: '4px 10px', borderRadius: '30px', fontSize: '0.65rem', fontWeight: '800',
+                      background: 'rgba(14, 165, 233, 0.12)',
+                      color: '#0ea5e9',
+                      border: '1px solid rgba(14, 165, 233, 0.3)',
                       textTransform: 'uppercase',
                       display: 'flex', alignItems: 'center', gap: '4px',
                       letterSpacing: '0.05em'
@@ -472,48 +675,48 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     </div>
                   )}
 
-                  <h4 style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '10px', paddingRight: '80px', letterSpacing: '-0.02em', lineHeight: '1.3' }}>
+                  <h4 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '10px', paddingRight: campaign.isUniversal ? '185px' : '90px', letterSpacing: '-0.02em', lineHeight: '1.3' }}>
                     {campaign.name}
                   </h4>
                   
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '16px' }}>
-                    <MessageCircle size={16} color="#94a3b8" />
-                    <span style={{ fontWeight: '500' }}>Trigger: <strong style={{ color: 'var(--text-main)', background: 'var(--bg-dark)', padding: '3px 8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.85rem', border: '1px solid var(--border-subtle)' }}>{campaign.trigger === '*' ? 'Any' : campaign.trigger}</strong></span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '14px' }}>
+                    <MessageCircle size={15} color="#94a3b8" />
+                    <span style={{ fontWeight: '500' }}>Trigger: <strong style={{ color: 'var(--text-main)', background: 'var(--bg-dark)', padding: '3px 8px', borderRadius: '6px', fontFamily: 'monospace', fontSize: '0.82rem', border: '1px solid var(--border-subtle)' }}>{campaign.trigger === '*' ? 'Any' : campaign.trigger}</strong></span>
                   </div>
 
                   {/* Platforms Row */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '18px', flexWrap: 'wrap' }}>
                     {((campaign.platform || 'all') === 'instagram' || ((campaign.platform || 'all') === 'all' && connectedSettings && (connectedSettings.isAccountConnected || (connectedSettings.instagramAccessToken && connectedSettings.businessAccountId)))) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', background: '#fff1f2', color: '#e11d48', borderRadius: '10px', fontSize: '0.75rem', fontWeight: '700', border: '1px solid #ffe4e6' }}>
-                        <Instagram size={13} /> Instagram
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', background: 'rgba(225, 29, 72, 0.1)', color: '#f43f5e', borderRadius: '8px', fontSize: '0.74rem', fontWeight: '700', border: '1px solid rgba(244, 63, 94, 0.25)' }}>
+                        <Instagram size={12} /> Instagram
                       </div>
                     )}
                     {((campaign.platform || 'all') === 'facebook' || ((campaign.platform || 'all') === 'all' && connectedSettings && (connectedSettings.isFacebookConnected || (connectedSettings.facebookAccessToken && connectedSettings.facebookPageId)))) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', background: '#eff6ff', color: '#1d4ed8', borderRadius: '10px', fontSize: '0.75rem', fontWeight: '700', border: '1px solid #dbeafe' }}>
-                        <Facebook size={13} fill="currentColor" /> Facebook
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', background: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6', borderRadius: '8px', fontSize: '0.74rem', fontWeight: '700', border: '1px solid rgba(59, 130, 246, 0.25)' }}>
+                        <Facebook size={12} fill="currentColor" /> Facebook
                       </div>
                     )}
                     {((campaign.platform || 'all') === 'whatsapp' || ((campaign.platform || 'all') === 'all' && connectedSettings && (connectedSettings.isWhatsAppConnected || (connectedSettings.whatsappToken && connectedSettings.whatsappPhoneNumberId)))) && (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', background: '#f0fdf4', color: '#166534', borderRadius: '10px', fontSize: '0.75rem', fontWeight: '700', border: '1px solid #dcfce7' }}>
-                        <MessageSquare size={13} fill="currentColor" /> WhatsApp
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '4px 10px', background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', borderRadius: '8px', fontSize: '0.74rem', fontWeight: '700', border: '1px solid rgba(16, 185, 129, 0.25)' }}>
+                        <MessageSquare size={12} fill="currentColor" /> WhatsApp
                       </div>
                     )}
                   </div>
 
                   {/* Stats Board */}
-                  <div style={{ display: 'flex', gap: '12px', marginBottom: '20px', padding: '12px 16px', background: 'rgba(248, 250, 252, 0.7)', borderRadius: '18px', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ display: 'flex', gap: '12px', marginBottom: '18px', padding: '12px 14px', background: 'var(--bg-dark)', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}>
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <div style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{isMod ? 'Hidden' : 'DMs Sent'}</div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)' }}>{campaign.dmsSent || 0}</div>
+                      <div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)' }}>{campaign.dmsSent || 0}</div>
                     </div>
                     <div style={{ width: '1px', background: 'var(--border-subtle)' }}></div>
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px' }}>
                       <div style={{ fontSize: '0.68rem', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status</div>
-                      <div style={{ fontSize: '0.85rem', fontWeight: '800', color: campaign.status === 'Active' ? '#10b981' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: '800', color: campaign.status === 'Active' ? '#10b981' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '5px', marginTop: '2px' }}>
                         <div style={{ 
                           width: '6px', height: '6px', borderRadius: '50%', 
                           background: campaign.status === 'Active' ? '#10b981' : 'var(--text-muted)',
-                          boxShadow: campaign.status === 'Active' ? '0 0 10px #10b981' : 'none'
+                          boxShadow: campaign.status === 'Active' ? '0 0 8px #10b981' : 'none'
                         }}></div>
                         {campaign.status}
                       </div>
@@ -525,28 +728,12 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     <button 
                       onClick={() => toggleStatus(campaign._id, campaign.status)} 
                       style={{ 
-                        flex: 1, padding: '10px 12px', borderRadius: '12px', 
+                        flex: 1, padding: '9px 12px', borderRadius: '10px', 
                         border: '1px solid var(--border-subtle)', background: 'var(--bg-card)', 
                         color: 'var(--text-main)', fontWeight: '700', fontSize: '0.8rem', 
                         cursor: 'pointer', display: 'flex', alignItems: 'center', 
                         justifyContent: 'center', gap: '6px', transition: 'all 0.2s',
                         whiteSpace: 'nowrap', minWidth: '0', overflow: 'hidden'
-                      }}
-                      onMouseOver={(e) => {
-                        if (campaign.status === 'Active') {
-                          e.currentTarget.style.background = '#fef2f2';
-                          e.currentTarget.style.borderColor = '#fca5a5';
-                          e.currentTarget.style.color = '#ef4444';
-                        } else {
-                          e.currentTarget.style.background = '#ecfdf5';
-                          e.currentTarget.style.borderColor = '#86efac';
-                          e.currentTarget.style.color = '#059669';
-                        }
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'var(--bg-card)';
-                        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                        e.currentTarget.style.color = 'var(--text-main)';
                       }}
                     >
                       <Power size={13} color={campaign.status === 'Active' ? '#10b981' : 'var(--text-muted)'} />
@@ -556,70 +743,42 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
                     </button>
                     <button 
                       onClick={() => {
-                        if (isMod) {
-                          navigate(`/automation-editor/${campaign._id}`);
-                          return;
+                        if (campaign.platform === 'whatsapp') {
+                          navigate(`/dm-automation-editor/${campaign._id}?returnTo=/automations`);
+                        } else {
+                          navigate(`/automation-editor/${campaign._id}?returnTo=/automations`);
                         }
-                        setEditingCampaign(campaign);
-                        setEditForm({ name: campaign.name || '', trigger: campaign.trigger || '', response: campaign.response || '', linkUrl: campaign.linkUrl || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].url : ''), buttonText: campaign.buttonText || (campaign.buttons && campaign.buttons.length > 0 ? campaign.buttons[0].text : ''), isUniversal: campaign.isUniversal || false, triggerSource: campaign.triggerSource || 'dm' });
                       }} 
                       style={{ 
-                        padding: '10px', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid var(--border-subtle)', 
+                        padding: '9px', width: '36px', height: '36px', borderRadius: '10px', border: '1px solid var(--border-subtle)', 
                         background: 'var(--bg-card)', color: '#3b82f6', cursor: 'pointer', transition: 'all 0.2s',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                       }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.background = '#eff6ff';
-                        e.currentTarget.style.borderColor = '#93c5fd';
-                        e.currentTarget.style.color = '#2563eb';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'var(--bg-card)';
-                        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                        e.currentTarget.style.color = '#3b82f6';
-                      }}
+                      title="Edit Automation"
                     >
-                      <Edit2 size={16} />
+                      <Edit2 size={15} />
                     </button>
                     <button 
                       onClick={() => viewLogs(campaign)} 
                       style={{ 
-                        padding: '10px', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid var(--border-subtle)', 
+                        padding: '9px', width: '36px', height: '36px', borderRadius: '10px', border: '1px solid var(--border-subtle)', 
                         background: 'var(--bg-card)', color: 'var(--text-muted)', cursor: 'pointer', transition: 'all 0.2s',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                       }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.background = 'var(--sidebar-bg)';
-                        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                        e.currentTarget.style.color = 'var(--text-main)';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'var(--bg-card)';
-                        e.currentTarget.style.borderColor = 'var(--border-subtle)';
-                        e.currentTarget.style.color = 'var(--text-muted)';
-                      }}
+                      title="Activity Logs"
                     >
-                      <History size={16} />
+                      <History size={15} />
                     </button>
                     <button 
                       onClick={() => deleteCampaign(campaign._id)} 
                       style={{ 
-                        padding: '10px', width: '38px', height: '38px', borderRadius: '12px', border: '1px solid #fee2e2', 
+                        padding: '9px', width: '36px', height: '36px', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.25)', 
                         background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer', transition: 'all 0.2s',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0
                       }}
-                      onMouseOver={(e) => {
-                        e.currentTarget.style.background = '#fee2e2';
-                        e.currentTarget.style.borderColor = '#fca5a5';
-                        e.currentTarget.style.color = '#dc2626';
-                      }}
-                      onMouseOut={(e) => {
-                        e.currentTarget.style.background = 'var(--bg-card)';
-                        e.currentTarget.style.borderColor = '#fee2e2';
-                        e.currentTarget.style.color = '#ef4444';
-                      }}
+                      title="Delete Automation"
                     >
-                      <Trash2 size={18} />
+                      <Trash2 size={16} />
                     </button>
                   </div>
                 </div>
@@ -629,33 +788,30 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
         </div>
       )}
 
-      {flows.length > 0 && (
-        <div style={{ marginTop: filteredCampaigns.length > 0 ? '64px' : '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <Zap size={28} color="#d946ef" />
-              <h3 style={{ fontSize: '1.5rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Visual Flows</h3>
+      {visibleFlows.length > 0 && (
+        <div style={{ marginTop: filteredCampaigns.length > 0 ? '40px' : '4px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Zap size={22} color="#d946ef" />
+              <h3 style={{ fontSize: '1.25rem', fontWeight: '800', color: 'var(--text-main)', margin: 0 }}>Visual Flows</h3>
             </div>
-            <span style={{ padding: '6px 16px', background: '#fdf4ff', color: '#d946ef', borderRadius: '50px', fontSize: '0.85rem', fontWeight: '700' }}>
-              {flows.length} Total
+            <span style={{ padding: '5px 12px', background: 'rgba(217, 70, 239, 0.12)', color: '#d946ef', borderRadius: '50px', fontSize: '0.8rem', fontWeight: '700' }}>
+              {visibleFlows.length} Total
             </span>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '24px' }}>
-            {flows.map((flow) => {
-              const isModFlow = Array.isArray(flow.nodes) && flow.nodes.some(n =>
-                (n?.type === 'condition' && (n?.data?.conditionType === 'ai_sentiment_moderation' || String(n?.data?.condition || '').toLowerCase().includes('negative'))) ||
-                (n?.type === 'action' && (n?.data?.action === 'hide_comment' || n?.data?.action === 'delete_comment'))
-              );
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(270px, 1fr))', gap: '20px' }}>
+            {visibleFlows.map((flow) => {
+              const isModFlow = isModFlowRule(flow);
               return (
-              <div key={flow._id} style={{ background: 'var(--bg-card)', borderRadius: '24px', padding: '24px 20px 20px', border: isModFlow ? '1px solid #fecdd3' : '1px solid #fce7f3', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.02)', transition: 'all 0.3s', position: 'relative', overflow: 'hidden' }} onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-4px)'; e.currentTarget.style.boxShadow = '0 20px 25px -5px rgba(217,70,239,0.1)'; }} onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 4px 6px -1px rgba(0,0,0,0.02)'; }}>
-                <div style={{ position: 'absolute', top: '24px', right: '20px', padding: '4px 12px', borderRadius: '50px', fontSize: '0.7rem', fontWeight: '800', background: isModFlow ? '#fff1f2' : '#fdf4ff', color: isModFlow ? '#e11d48' : '#d946ef', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  {isModFlow ? <><ShieldAlert size={12} /> AI Shield</> : <><Crown size={12} /> Advanced</>}
+              <div key={flow._id} style={{ background: 'var(--bg-card)', borderRadius: '20px', padding: '22px 20px 20px', border: isModFlow ? '1px solid rgba(244, 63, 94, 0.35)' : '1px solid var(--border-subtle)', boxShadow: '0 8px 24px -10px rgba(15, 23, 42, 0.08)', transition: 'all 0.25s', position: 'relative', overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', top: '20px', right: '18px', padding: '4px 10px', borderRadius: '50px', fontSize: '0.68rem', fontWeight: '800', background: isModFlow ? 'rgba(225, 29, 72, 0.12)' : 'rgba(217, 70, 239, 0.12)', color: isModFlow ? '#f43f5e' : '#d946ef', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  {isModFlow ? <><ShieldAlert size={12} /> AI Shield</> : <><Crown size={12} /> Flow</>}
                 </div>
-                <h4 style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px', paddingRight: '100px' }}>{flow.name || 'Untitled Flow'}</h4>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '24px' }}><MessageCircle size={16} /><span>Trigger: <strong style={{ color: 'var(--text-main)' }}>{flow.triggerKeyword === '*' ? 'All Comments' : (flow.triggerKeyword || 'None')}</strong></span></div>
-                <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', padding: '16px', background: 'var(--bg-dark)', borderRadius: '16px' }}><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Nodes</div><div style={{ fontSize: '1.2rem', fontWeight: '800', color: 'var(--text-main)' }}>{flow.nodes ? flow.nodes.length : 0}</div></div><div style={{ width: '1px', background: 'var(--border-subtle)' }}></div><div style={{ flex: 1 }}><div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '4px' }}>Status</div><div style={{ fontSize: '0.9rem', fontWeight: '800', color: flow.status === 'Active' ? '#10b981' : '#a855f7', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: flow.status === 'Active' ? '#10b981' : '#a855f7' }}></div>{flow.status || 'Active'}</div></div></div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}><button onClick={() => navigate(`/flow-builder/${flow._id}`)} style={{ flex: 1, padding: '10px', borderRadius: '12px', border: 'none', background: isModFlow ? 'linear-gradient(135deg, #e11d48 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #d946ef 0%, #a855f7 100%)', color: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>Edit Flow</button><button onClick={(e) => deleteFlow(flow._id, e)} style={{ padding: '10px', borderRadius: '12px', border: '1px solid #fee2e2', background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer' }}><Trash2 size={18} /></button></div>
+                <h4 style={{ fontSize: '1.1rem', fontWeight: '800', color: 'var(--text-main)', marginBottom: '8px', paddingRight: '100px' }}>{flow.name || 'Untitled Flow'}</h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '0.88rem', marginBottom: '18px' }}><MessageCircle size={15} /><span>Trigger: <strong style={{ color: 'var(--text-main)' }}>{flow.triggerKeyword === '*' ? 'All Comments' : (flow.triggerKeyword || 'None')}</strong></span></div>
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '18px', padding: '12px 14px', background: 'var(--bg-dark)', borderRadius: '14px', border: '1px solid var(--border-subtle)' }}><div style={{ flex: 1 }}><div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '2px' }}>Nodes</div><div style={{ fontSize: '1.15rem', fontWeight: '800', color: 'var(--text-main)' }}>{flow.nodes ? flow.nodes.length : 0}</div></div><div style={{ width: '1px', background: 'var(--border-subtle)' }}></div><div style={{ flex: 1 }}><div style={{ fontSize: '0.7rem', fontWeight: '700', color: '#a855f7', textTransform: 'uppercase', marginBottom: '2px' }}>Status</div><div style={{ fontSize: '0.84rem', fontWeight: '800', color: (flow.status || 'Active') === 'Active' ? '#10b981' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '7px', height: '7px', borderRadius: '50%', background: (flow.status || 'Active') === 'Active' ? '#10b981' : 'var(--text-muted)' }}></div>{flow.status || 'Active'}</div></div></div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}><button onClick={() => navigate(`/flow-builder/${flow._id}?returnTo=/automations`)} style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: isModFlow ? 'linear-gradient(135deg, #e11d48 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #d946ef 0%, #a855f7 100%)', color: 'white', fontWeight: '700', fontSize: '0.85rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>Edit Flow</button><button onClick={(e) => deleteFlow(flow._id, e)} style={{ padding: '9px', width: '36px', height: '36px', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.25)', background: 'var(--bg-card)', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Trash2 size={16} /></button></div>
               </div>
               );
             })}
@@ -987,6 +1143,9 @@ export default function Campaigns({ platformFilter: propPlatformFilter }) {
           </div>
         </div>
       )}
+
+      <TemplatesModal isOpen={showTemplatesModal} onClose={() => setShowTemplatesModal(false)} />
+      <ModerationShieldModal isOpen={showModerationModal} onClose={() => setShowModerationModal(false)} />
     </div>
   );
 }

@@ -652,7 +652,10 @@ export default function FlowBuilder() {
       <EditorNavbar
         onBack={() => {
           const params = new URLSearchParams(location.search);
-          if (id === 'new' && params.get('template')) {
+          const returnTo = params.get('returnTo');
+          if (returnTo === '/automations' || returnTo === 'automations') {
+            navigate('/automations');
+          } else if (id === 'new' && params.get('template')) {
             navigate('/dashboard?openTemplates=true');
           } else {
             navigate('/dashboard');

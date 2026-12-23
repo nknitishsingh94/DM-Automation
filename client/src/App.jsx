@@ -38,6 +38,7 @@ const NeverMissComment = lazyRetry(() => import('./pages/features/NeverMissComme
 const Dashboard = lazyRetry(() => import('./pages/Dashboard'));
 const Inbox = lazyRetry(() => import('./pages/Inbox'));
 const Connections = lazyRetry(() => import('./pages/Connections'));
+const Automations = lazyRetry(() => import('./pages/Campaigns'));
 
 const CampaignsRedirect = () => {
   const location = useLocation();
@@ -546,6 +547,10 @@ function Sidebar({ isMobileOpen, onClose }) {
                   <span>Post</span>
                   <span className="sidebar-badge badge-new">HOT</span>
                 </NavLink>
+                <NavLink to="/automations" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                  <Bot size={18} />
+                  <span>Automations</span>
+                </NavLink>
 
                 <div className="nav-group">
                   <div
@@ -744,6 +749,7 @@ function TopBar() {
   const getTitle = () => {
     switch (location.pathname) {
       case '/dashboard': return 'OneView';
+      case '/automations': return 'Automations';
       case '/universal-triggers': return 'Universal Triggers';
       case '/campaign-builder/new': return 'Campaign Builder';
       case '/audiences': return 'Contacts';
@@ -859,6 +865,7 @@ function MainLayout() {
               <Route path="/super-admin" element={<Navigate to="/super-admin/dashboard" replace />} />
               <Route path="/super-admin/:tab" element={<ProtectedRoute><SuperAdminLayout /></ProtectedRoute>} />
               <Route path="/universal-triggers" element={<ProtectedRoute><UniversalTriggers /></ProtectedRoute>} />
+              <Route path="/automations" element={<ProtectedRoute><Automations /></ProtectedRoute>} />
               <Route path="/campaigns" element={<CampaignsRedirect />} />
               <Route path="/select-channel" element={<ProtectedRoute><ChannelSelector /></ProtectedRoute>} />
               <Route path="/templates" element={<ProtectedRoute><TemplateSelector /></ProtectedRoute>} />
